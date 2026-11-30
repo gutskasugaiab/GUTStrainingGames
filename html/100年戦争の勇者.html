@@ -16,7 +16,7 @@
         rel="stylesheet">
 
     <style>
-        :root {
+:root {
     --bg-teal: #005051;
     --side-bg: #bcd0ce;
     --blue: #628bff;
@@ -686,7 +686,7 @@ body {
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: #1e3a8a url('../img/10/maintitle.jpg') center / cover no-repeat;
+    background: #1e3a8a url('../img/10/maintitle1.jpg') center / cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1408,7 +1408,7 @@ body {
     box-sizing: border-box;
     border: 8px solid #000;
     border-radius: 60px 80px 70px 90px / 80px 60px 90px 70px;
-    background: #1c1917 url('../img/10/town.png') center bottom / cover no-repeat;
+    background: #1c1917 url('img/town.png') center bottom / cover no-repeat;
     image-rendering: pixelated;
 }
 
@@ -1803,8 +1803,8 @@ body {
 .op-bg {
     position: absolute;
     inset: 0;
-    /* 背景画像: ../img/10/opening.png (差し替えるときはここのファイル名を変える) */
-    background: #1a1f4a url('../img/10/opening.png') center / cover no-repeat;
+    /* 背景画像: img/opening.png (差し替えるときはここのファイル名を変える) */
+    background: #1a1f4a url('img/opening.png') center / cover no-repeat;
     image-rendering: pixelated;
 }
 
@@ -5824,13 +5824,13 @@ window.SECRET_ENDING_SCRIPT = [
 
     </script>
     <script>
-        /**
+/**
  * サウンド (効果音 / BGM)
  *
  * ファイルは「bgm」フォルダに置く (拡張子は mp3 / ogg / m4a / wav のどれでもOK)。
  *   BGM:  field1 〜 field10 (各フィールド) / boss (ボス) / maou (魔王) / yuusya (隠しボス)
  *         title (タイトル画面) / town (町)
- *         例) ../bgm/10/field1.mp3  ../bgm/10/boss.mp3  ../bgm/10/maou.mp3  ../bgm/10/title.mp3  ../bgm/10/town.mp3
+ *         例) bgm/field1.mp3  bgm/boss.mp3  bgm/maou.mp3  bgm/title.mp3  bgm/town.mp3
  *         - フィールド系は、該当するファイルがないとき boss → field○ → field の順に探す。
  *         - town がないときは、直前の曲がそのまま続く。title がないときはBGMなし。
  *         - 全部なければ BGM なし。
@@ -5838,10 +5838,10 @@ window.SECRET_ENDING_SCRIPT = [
  *           se_ultimate (必殺技) / se_cutin (カットイン) /
  *           se_fanfare (ボスを倒したとき。流れるとBGMは止まる) /
  *           se_gameover (全滅してゲームオーバーになったとき。BGMは止まる)
- *         例) ../bgm/10/se_correct.mp3
+ *         例) bgm/se_correct.mp3
  *         - ファイルがないときは、今までの電子音が鳴る。
  */
-const SOUND_DIR = "../bgm/10/";
+const SOUND_DIR = "bgm/";
 const SOUND_EXTS = ["mp3", "ogg", "m4a", "wav"];
 const SE_NAMES = [
   "correct",
@@ -6497,7 +6497,7 @@ const FIELDS = [
  * 隠しボス
  *   SECRET_BOSS_REQUIRED: 魔王を倒したあと、図鑑でこの数以上のモンスターに出会っていると隠しボス戦になる
  *   SECRET_BOSS_STATS   : 隠しボスのHP・攻撃力の倍率 (通常のボスの計算式に、さらにかける)
- *   BGM は ../bgm/10/yuusya.mp3 (なければ maou → boss の順に探す)
+ *   BGM は bgm/yuusya.mp3 (なければ maou → boss の順に探す)
  */
 const SECRET_FIELD = FIELDS.findIndex((f) => f.secret); // 隠しボスのフィールド番号 (なければ -1)
 const FINAL_FIELD = SECRET_FIELD >= 0 ? SECRET_FIELD - 1 : FIELDS.length - 1; // 魔王のいるフィールド
@@ -7857,11 +7857,24 @@ class GameEngine {
 
   /** 「続きから」はセーブデータがあるときだけ押せる */
   updateTitleMenu() {
+    this.updateTitleImage();
     const btn = document.getElementById("title-continue");
     if (!btn) return;
     const has = this.hasSave();
     btn.disabled = !has;
     btn.classList.toggle("disabled", !has);
+  }
+
+  /** 隠しボス(勇者)を一度でも倒していれば、タイトル画像を maintitle2.jpg にする */
+  updateTitleImage() {
+    const title = document.getElementById("title-screen");
+    if (!title) return;
+    const d = this.dex && this.dex.yuusya;
+    const cleared = !!(d && d.defeated > 0);
+    // maintitle2.jpg が読み込めなかったときは maintitle1.jpg を表示する
+    title.style.backgroundImage = cleared
+      ? "url('../img/10/maintitle2.jpg'), url('../img/10/maintitle1.jpg')"
+      : "";
   }
 
   async startGame() {
@@ -7883,7 +7896,7 @@ class GameEngine {
         true,
       );
       if (watch) {
-        // ../bgm/10/opening.* があればそれを、なければタイトルの曲を続ける
+        // bgm/opening.* があればそれを、なければタイトルの曲を続ける
         this.sound.bgm.play("opening", ["opening"], true);
         await this.playOpening();
       }
@@ -7910,13 +7923,13 @@ class GameEngine {
     const lines = useSecret ? sec : window.ENDING_SCRIPT;
     if (!Array.isArray(lines) || !lines.length) return;
     if (useSecret) {
-      // タイトル画面と同じ曲 (../bgm/10/title.*)
+      // タイトル画面と同じ曲 (bgm/title.*)
       this.sound.bgm.play("title", ["title"], true);
       // 背景は ../img/10/ending2.png → ../img/10/ending.png → オープニングと同じ玉座の間
       await this.playConversation(lines, ["../img/10/ending2.png", "../img/10/ending.png"]);
       return;
     }
-    // タイトル画面と同じ曲 (../bgm/10/title.*)
+    // タイトル画面と同じ曲 (bgm/title.*)
     this.sound.bgm.play("title", ["title"], true);
     // 背景は ../img/10/ending.png があればそれ、なければオープニングと同じ玉座の間
     await this.playConversation(lines, "../img/10/ending.png");
@@ -10202,7 +10215,7 @@ class GameEngine {
     });
   }
 
-  /** タイトル画面のBGM (../bgm/10/title.*。なければ無音) */
+  /** タイトル画面のBGM (bgm/title.*。なければ無音) */
   updateTitleBgm() {
     this.sound.bgm.play("title", ["title"]);
   }
