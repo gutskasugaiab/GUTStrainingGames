@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MINI ARCADE — ミニゲーム集</title>
+  <meta name="description" content="ブラウザでそのまま遊べるオリジナルミニゲーム集のポータルサイトです。" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- ヘッダー -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#" class="brand" id="brandLink" aria-label="ホームへ戻る">
+        <span class="brand-logo" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="20" height="12" rx="4" />
+            <path d="M6 12h4" />
+            <path d="M8 10v4" />
+            <circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none" />
+            <circle cx="17.5" cy="13" r="1" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">MINI ARCADE</span>
+          <span class="brand-sub">ブラウザミニゲーム集</span>
+        </span>
+      </a>
+
+      <nav class="header-actions" aria-label="サイトメニュー">
+        <a href="#games" class="nav-link">ゲーム一覧</a>
+        <a href="#about" class="nav-link">このサイトについて</a>
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="テーマを切り替え" title="ダーク / ライト切替">
+          <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ヒーローセクション -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-content">
+          <span class="hero-badge">インストール不要・すぐ遊べる</span>
+          <h1>サクッと遊べる<br />ミニゲームコレクション</h1>
+          <p class="hero-desc">
+            ちょっとした空き時間にブラウザで楽しめる自作ミニゲームをまとめています。
+            気になるゲームを選んで、すぐにプレイしてみてください。
+          </p>
+          <div class="hero-cta">
+            <button type="button" class="btn btn-primary" id="playRandomBtn">
+              ランダムに遊ぶ
+            </button>
+            <a href="#games" class="btn btn-secondary">ゲームを選ぶ</a>
+          </div>
+        </div>
+        <div class="hero-stats" aria-label="サイト統計">
+          <div class="stat-card">
+            <span class="stat-value" id="totalGamesCount">0</span>
+            <span class="stat-label">公開ゲーム数</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="favoriteGamesCount">0</span>
+            <span class="stat-label">お気に入り</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value">PC / スマホ</span>
+            <span class="stat-label">対応環境</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ゲーム一覧セクション -->
+    <section class="games-section" id="games">
+      <div class="container">
+        <div class="toolbar">
+          <div class="category-tabs" id="categoryTabs" role="tablist" aria-label="カテゴリ絞り込み">
+            <!-- JSで自動生成 -->
+          </div>
+
+          <div class="search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              type="search"
+              id="searchInput"
+              placeholder="ゲーム名やタグで検索..."
+              aria-label="ゲームを検索"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <div class="results-meta">
+          <p id="resultsCount">読み込み中...</p>
+        </div>
+
+        <div class="games-grid" id="gamesGrid" aria-live="polite">
+          <!-- JSでゲームカードを描画 -->
+        </div>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <p class="empty-title">条件に合うゲームが見つかりませんでした</p>
+          <p class="empty-desc">検索キーワードを変えるか、カテゴリを「すべて」に戻してみてください。</p>
+          <button type="button" class="btn btn-secondary" id="resetFilterBtn">絞り込みをリセット</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- サイト紹介 / 遊び方ガイド -->
+    <section class="about-section" id="about">
+      <div class="container">
+        <div class="about-grid">
+          <article class="info-card">
+            <h2>このサイトについて</h2>
+            <p>
+              MINI ARCADE は、インストール不要・ブラウザだけで遊べるオリジナル3Dミニゲーム集です。
+              アクション・アーケード・シミュレーション・カジュアルなど、ちょっとした空き時間にサクッと楽しめる個性的な作品をまとめて公開しています。
+              PC・スマートフォンのどちらからでも無料で遊べます。
+            </p>
+          </article>
+          <article class="info-card">
+            <h2>遊び方・便利な機能</h2>
+            <ul class="steps-list">
+              <li>気になるゲームのカード、または「ランダムに遊ぶ」から新しいタブですぐにプレイできます</li>
+              <li>カテゴリタブや検索ボックスで、ジャンルやタグから遊びたいゲームを絞り込めます</li>
+              <li>カード右上のハートを押すとお気に入りに保存され、次回からもすぐに見つかります</li>
+              <li>ヘッダー右上のボタンから、ダーク／ライトテーマをいつでも切り替えられます</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- フッター -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-copy">&copy; <span id="currentYear"></span> MINI ARCADE. All rights reserved.</p>
+      <p class="footer-note">インストール不要・ブラウザでそのまま遊べるオリジナルミニゲーム集</p>
+    </div>
+  </footer>
+
+  <!-- ゲームプレイモーダル -->
+  <div class="modal-backdrop" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-category" id="modalCategory"></span>
+          <h2 class="modal-title" id="modalTitle">ゲームタイトル</h2>
+        </div>
+        <div class="modal-controls">
+          <button type="button" class="icon-btn" id="reloadGameBtn" title="ゲームをリスタート" aria-label="ゲームをリスタート">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="fullscreenBtn" title="全画面表示" aria-label="全画面表示">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+            </svg>
+          </button>
+          <a href="#" class="icon-btn" id="openNewTabBtn" target="_blank" rel="noopener noreferrer" title="新しいタブで開く" aria-label="新しいタブで開く">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+          </a>
+          <button type="button" class="icon-btn close-btn" id="closeModalBtn" title="閉じる (ESC)" aria-label="モーダルを閉じる">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-stage" id="modalStage">
+        <iframe id="gameFrame" title="ゲーム画面" allow="fullscreen"></iframe>
+      </div>
+
+      <div class="modal-footer">
+        <div class="modal-info">
+          <p class="modal-desc" id="modalDesc"></p>
+          <p class="modal-howto"><strong>操作方法：</strong><span id="modalControls"></span></p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="modalFavoriteBtn">
+          お気に入りに追加
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/games-data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

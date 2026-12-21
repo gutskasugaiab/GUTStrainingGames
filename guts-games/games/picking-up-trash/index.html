@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>無人島ゴミ拾いゲーム 〜日没スコアアタック〜</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <div class="hint" id="hint">
+    <div class="hint-title">あそびかた</div>
+    <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> 移動</div>
+    <div><span class="key">E</span> 長押しで拾う</div>
+    <div><span class="key">Space</span> ジャンプ</div>
+    <div><span class="key">Shift</span> ダッシュ</div>
+    <div><span class="key">ドラッグ</span> 視点回転</div>
+    <div><span class="key">ホイール</span> ズーム</div>
+    <div><span class="key">Esc</span> 一時停止</div>
+  </div>
+
+  <div class="gamehud">
+    <div class="gh-row"><span class="gh-label">スコア</span><span class="gh-val" id="score">0</span></div>
+    <div class="gh-row"><span class="gh-label">所持</span><span class="gh-carry"><span class="bar"><span id="carryfill"></span></span><span class="gh-val" id="carrypct">0%</span></span></div>
+    <div class="gh-row"><span class="gh-label">日没まで</span><span class="gh-val" id="timer">6:00</span></div>
+  </div>
+
+  <div class="msg" id="msg"></div>
+  <div class="boost" id="boost"></div>
+
+  <div class="prompt" id="prompt">
+    <svg viewBox="0 0 84 84" aria-hidden="true">
+      <circle cx="42" cy="42" r="36" fill="rgba(0,0,0,0.45)" stroke="rgba(255,255,255,0.3)" stroke-width="5"/>
+      <circle id="promptarc" cx="42" cy="42" r="36" fill="none" stroke="#7fe07a" stroke-width="5"
+        stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2" transform="rotate(-90 42 42)"/>
+    </svg>
+    <span class="prompt-letter">E</span>
+    <div class="prompt-cap" id="promptcap"></div>
+  </div>
+
+  <div class="pause" id="pause"><div class="pause-card">⏸ 一時停止中
+    <div class="vol-row"><span>🔊 ボリューム</span><input type="range" id="vol" min="0" max="100" value="80"></div>
+    <button class="restart-btn" id="restartbtn" type="button">↻ リスタート</button>
+    <div class="pause-sub">Esc / P でもう一度押すと再開</div>
+  </div></div>
+
+  <div class="startscreen" id="startscreen">
+    <div class="start-title">ゴミ拾い</div>
+    <div class="start-bottom">
+      <button class="start-btn" id="startbtn" type="button">開始</button>
+      <div class="vol-row start-vol"><span>🔊 ボリューム</span><input type="range" id="vol2" min="0" max="100" value="80"></div>
+    </div>
+  </div>
+
+  <div class="clear" id="clear"><div class="clear-card"><div class="clear-time" id="cleartime"></div><div class="clear-sub" id="clearsub"></div><div class="clear-btns"><button class="clear-btn" id="againbtn" type="button">↻ リスタート</button><button class="clear-btn sub" id="titlebtn" type="button">タイトルへ戻る</button></div></div></div>
+
+  <div class="fallback" id="fallback">
+    <div class="note">この環境ではWebGLが使えないため、3D表示ができませんでした。<br>WebGL対応ブラウザで開くと、地面の上をキャラクターが歩きます。</div>
+  </div>
+
+  <!-- 読み込み順: 本体 → glTFローダー → 本体処理 -->
+  <script src="js/three.min.js"></script>
+  <script src="js/GLTFLoader.js"></script>
+  <script src="js/model-data.js"></script>
+  <script src="js/scenery-data.js"></script>
+  <script src="js/palm-data.js"></script>
+  <script src="js/crab-data.js"></script>
+  <script src="js/gardentree-data.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+button { touch-action: none; font-family: inherit; }
+
+.btn {
+  font-size: 16px; font-weight: 800; padding: 12px 18px; border-radius: 999px;
+  border: 2px solid #e8a33d; background: #e8a33d; color: #fff; cursor: pointer;
+}
+.btn:active { transform: scale(0.97); }
+.restartTop { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 35;
+  font-size: 14px; padding: 9px 16px; background: rgba(30, 30, 30, 0.72); border-color: rgba(255,255,255,0.65);
+  color: #fff; backdrop-filter: blur(2px); }
+.btn.big { font-size: 22px; padding: 16px 56px; box-shadow: 0 6px 22px rgba(232,163,61,0.45); }
+
+/* ---------- タイトル ---------- */
+.screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+  justify-content: space-between; padding: max(7vh, env(safe-area-inset-top)) 20px max(5vh, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 38%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.6) 100%); }
+.titleMark { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-weight: 900;
+  font-size: min(34vw, 190px); line-height: 1; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,0.6), 0 0 2px #000; letter-spacing: 0; }
+.titleBottom { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.credit { font-size: 10px; color: rgba(255,255,255,0.55); line-height: 1.5; text-align: center; max-width: 88vw; }
+
+/* ---------- HUD ---------- */
+.hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+.stepBox { position: absolute; left: 12px; right: 12px; top: max(10px, env(safe-area-inset-top));
+  padding: 10px 14px; border-radius: 16px; background: rgba(20,14,6,0.62); color: #fff; text-align: center; }
+.stepNo { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: #ffcf7a; }
+.stepName { font-size: 22px; font-weight: 900; line-height: 1.3; }
+.stepHint { font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,0.88); margin-top: 2px; }
+.chips { margin-top: 6px; display: flex; gap: 8px; justify-content: center; }
+.chip { font-size: 13px; font-weight: 800; padding: 2px 12px; border-radius: 999px; background: rgba(255,255,255,0.16); }
+
+.vgaugeWrap { position: absolute; right: 8px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px);
+  width: 112px; padding: 10px 6px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  border-radius: 20px; background: rgba(10,14,22,0.88); border: 2px solid rgba(255,255,255,0.6); box-shadow: 0 6px 22px rgba(0,0,0,0.55); }
+.vgValue { font-size: 25px; font-weight: 900; color: #fff; line-height: 1.1; letter-spacing: 0.01em; text-align: center; }
+.vgRow { display: flex; align-items: stretch; gap: 6px; }
+.vgTicks { position: relative; width: 44px; height: min(46vh, 390px); }
+.vgTick { position: absolute; right: 0; transform: translateY(50%); font-size: 14px; font-weight: 900; color: #fff; white-space: nowrap; }
+.vgTick::after { content: ""; display: inline-block; width: 11px; height: 3px; margin-left: 4px; vertical-align: middle; background: #fff; border-radius: 2px; }
+.vgTick.minor { opacity: 0.75; font-size: 0; }
+.vgTick.minor::after { width: 7px; height: 2px; }
+.vgauge { position: relative; width: 40px; height: min(46vh, 390px); border-radius: 12px; overflow: hidden;
+  background: #1c2733; border: 3px solid #fff; }
+.vgFill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(0deg, #ff7a00, #ffc93c); }
+.vgFill.water { background: linear-gradient(0deg, #0a8dff, #5ee0ff); }
+.vgFill::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: #fff; box-shadow: 0 0 8px #fff; }
+
+.arcWrap { position: absolute; left: 50%; transform: translateX(-50%); width: min(94vw, 440px);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); text-align: center; padding: 10px 12px 8px;
+  border-radius: 22px; background: rgba(10,14,22,0.88); border: 2px solid rgba(255,255,255,0.6); box-shadow: 0 6px 22px rgba(0,0,0,0.55); }
+.arcWrap svg { width: 100%; height: auto; overflow: visible; }
+.arcNote { margin-top: 2px; font-size: 16px; font-weight: 900; color: #fff; min-height: 22px; }
+
+.controls { position: absolute; left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; pointer-events: auto; }
+.holdBtn { flex: 1.6; font-size: 19px; padding: 18px 10px; border-radius: 22px; background: #e8a33d; border-color: #ffd27a;
+  box-shadow: 0 5px 0 #a8701a; transition: transform .05s; }
+.holdBtn.active { transform: translateY(4px); box-shadow: 0 1px 0 #a8701a; background: #f2b551; }
+.holdBtn.blue { background: #2f9de0; border-color: #8fd3ff; box-shadow: 0 5px 0 #1b6a9c; }
+.holdBtn.blue.active { box-shadow: 0 1px 0 #1b6a9c; background: #44aef0; }
+.nextBtn { flex: 1; font-size: 16px; padding: 18px 8px; border-radius: 22px; background: #fff; color: #5a3a0a; border-color: #fff;
+  box-shadow: 0 5px 0 #b9b2a6; }
+.nextBtn:disabled, .holdBtn:disabled { opacity: 0.4; }
+.nextBtn.cook { background: #ff5a26; border-color: #ff9a76; color: #fff; box-shadow: 0 5px 0 #a82d0a; }
+.controls[hidden], .controls.off { display: none; }
+
+/* ---------- v20: 炊飯ボタン (画面中央・大きな丸) ---------- */
+.cookBtn { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25;
+  width: 132px; height: 132px; border-radius: 50%; border: 4px solid #ff9a76;
+  background: radial-gradient(circle at 35% 30%, #ff8a50, #ff5a26); color: #fff;
+  font-size: 36px; font-weight: 900; letter-spacing: 0.08em; cursor: pointer;
+  box-shadow: 0 8px 0 #a82d0a, 0 16px 38px rgba(0,0,0,0.55); font-family: inherit; }
+.cookBtn:active { transform: translate(-50%, -50%) scale(0.96); box-shadow: 0 3px 0 #a82d0a, 0 8px 20px rgba(0,0,0,0.5); }
+.shareBtn { background: #2f9de0; border-color: #8fd3ff; }
+.saveImgBtn { background: #7a4b12; border-color: #a97a3a; }
+
+/* ---------- 結果 ---------- */
+.result { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(40, 25, 5, 0.5); padding: 14px; }
+.resultBox { width: min(460px, 94vw); padding: 26px 22px 18px; text-align: center; background: rgba(255,255,255,0.97);
+  border-radius: 20px; color: #222; line-height: 1.6; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+.resultLabel { font-size: clamp(19px, 6.2vw, 26px); font-weight: 900; color: #7a4b12; letter-spacing: 0.02em; }
+.resultHead { display: flex; align-items: baseline; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 4px; }
+.resultRiceAmt { font-size: clamp(50px, 18vw, 82px); font-weight: 900; line-height: 1.05; color: #7a4b12; white-space: nowrap; }
+.resultPercent { font-size: clamp(50px, 18vw, 82px); font-weight: 900; line-height: 1.05; color: #e0661a; }
+.resultPercent span { font-size: 0.45em; margin-left: 2px; }
+.resultBar { position: relative; height: 16px; border-radius: 8px; background: #eee; margin: 8px 8px 2px; overflow: hidden; }
+.resultBarFill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffcf5a, #ff7a2a); border-radius: 8px; }
+.resultScale { display: flex; justify-content: space-between; margin: 0 8px; font-size: 11px; color: #888; font-weight: 700; }
+.resultComment { margin-top: 12px; font-size: 14px; font-weight: 700; color: #444; }
+.resultStats { margin-top: 6px; font-size: 12px; color: #777; }
+.resultBox .btn { margin-top: 16px; }
+.resultBox .credit { margin-top: 12px; color: #999; }
+
+.fallback { position: fixed; inset: 0; display: none; place-items: center; background: #000; z-index: 40; }
+.fallback .note { padding: 20px 24px; background: rgba(255,255,255,0.92); border-radius: 12px; font-size: 14px; line-height: 1.7; color: #333; max-width: 90vw; text-align: center; }
+
+/* 横長 (PC など) では縦ゲージを少し小さく */
+@media (min-aspect-ratio: 1/1) {
+  .vgTicks, .vgauge { height: min(46vh, 300px); }
+  .controls { left: 50%; right: auto; transform: translateX(-50%); width: min(560px, 90vw); }
+  .stepBox { left: 50%; right: auto; transform: translateX(-50%); width: min(560px, 92vw); }
+}
+
+/* v10: 自動ゲージ。「ストップ」ボタン (画面のどこをタップしても止まる) */
+.stopBtn { flex: 1; font-size: 26px; letter-spacing: 0.3em; padding: 20px 10px; border-radius: 26px;
+  background: #ff5a26; border-color: #ff9a76; box-shadow: 0 6px 0 #a82d0a; animation: stopPulse 0.7s ease-in-out infinite alternate; }
+.stopBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #a82d0a; }
+@keyframes stopPulse { from { filter: brightness(1); } to { filter: brightness(1.18); } }
+
+.resultName { margin-top: 6px; font-size: clamp(22px, 7vw, 30px); font-weight: 900; color: #7a4b12; }
+
+/* v13: お米を研ぐ (クルクル回す) */
+.washWrap { position: absolute; left: 12px; right: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 90px);
+  padding: 12px 14px 10px; border-radius: 20px; background: rgba(10,14,22,0.88); border: 2px solid rgba(255,255,255,0.6); box-shadow: 0 6px 22px rgba(0,0,0,0.55); color: #fff; }
+.washSpeed { text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 4px; min-height: 26px; }
+.washSpeed.good { color: #8ff0a8; } .washSpeed.warn { color: #ffd37a; } .washSpeed.bad { color: #ff8b7c; }
+.washRow { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; font-weight: 900; }
+.washRow span { width: 62px; }
+.washRow b { width: 46px; text-align: right; font-size: 15px; }
+.washBar { flex: 1; height: 20px; border-radius: 10px; background: #1c2733; border: 2px solid #fff; overflow: hidden; }
+.washFill { height: 100%; width: 0%; }
+.washFill.clean { background: linear-gradient(90deg, #0a8dff, #5ee0ff); }
+.washFill.dmg { background: linear-gradient(90deg, #ff9a1f, #ff3b2f); }
+.washEnd { letter-spacing: 0.08em; font-size: 20px; padding: 18px 10px; animation: none; background: #2f9de0; border-color: #8fd3ff; box-shadow: 0 5px 0 #1b6a9c; }
+
+/* v14: 結果の「水とお米の計算」 */
+.resultBox { max-height: 94vh; overflow-y: auto; }
+.resultCalc { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: #f6f1e6; text-align: left; font-size: 13px; color: #3a2b12; }
+.calcTitle { font-weight: 900; font-size: 14px; color: #7a4b12; margin-bottom: 4px; }
+.calcRow { display: flex; justify-content: space-between; gap: 8px; line-height: 1.7; }
+.calcRow b { font-weight: 900; text-align: right; }
+.ratioMeter { position: relative; height: 16px; border-radius: 8px; background: #ddd2bd; margin: 8px 2px 2px; }
+.ratioZone { position: absolute; top: 0; bottom: 0; background: #5fcf7a; border-radius: 4px; }
+.ratioMark { position: absolute; top: -4px; width: 6px; height: 24px; margin-left: -3px; background: #e0661a; border-radius: 3px; border: 1px solid #fff; }
+.ratioScale { display: flex; justify-content: space-between; font-size: 10px; color: #8a7a5a; margin: 2px 2px 0; }
+.ratioVerdict { text-align: center; font-weight: 900; font-size: 16px; margin-top: 4px; }
+.ratioVerdict.good { color: #1f9a45; } .ratioVerdict.low, .ratioVerdict.high { color: #d0561a; }
+.calcPts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed #c9b98f; font-size: 12px; }
+.calcPts div { display: flex; justify-content: space-between; }
+.calcPts .minus { color: #d0561a; }

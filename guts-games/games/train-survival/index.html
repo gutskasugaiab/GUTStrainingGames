@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>電車耐え。</title>
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"
+      }
+    }
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            background: #1e293b;
+            color: #f8fafc;
+            font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+            overflow: hidden;
+        }
+        #myCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #hudTop {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            pointer-events: none;
+            z-index: 10;
+            flex-wrap: wrap;
+        }
+        .panel {
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.38);
+            border-radius: 12px;
+            padding: 10px 16px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+            pointer-events: auto;
+        }
+        #statsPanel {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .statItem {
+            display: flex;
+            flex-direction: column;
+        }
+        .statLabel {
+            font-size: 10px;
+            color: #94a3b8;
+            letter-spacing: 0.05em;
+        }
+        .statValue {
+            font-size: 20px;
+            font-weight: 800;
+            color: #38bdf8;
+        }
+        #scoreVal {
+            color: #facc15;
+        }
+        #stationVal {
+            color: #c084fc;
+            text-shadow: 0 0 10px rgba(192, 132, 252, 0.45);
+        }
+        #topRightBtns {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: auto;
+        }
+        .hudBtn {
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            color: #f8fafc;
+            border-radius: 10px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: background 0.15s ease, transform 0.08s ease;
+        }
+        .hudBtn:hover {
+            background: rgba(30, 41, 59, 0.95);
+        }
+        .hudBtn:active {
+            transform: scale(0.96);
+        }
+        #rankHudBtn {
+            border-color: rgba(250, 204, 21, 0.65);
+            color: #fde047;
+        }
+        #warningBanner {
+            position: absolute;
+            top: 86px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(220, 38, 38, 0.94);
+            color: #fff;
+            font-weight: 800;
+            font-size: 15px;
+            padding: 7px 22px;
+            border-radius: 999px;
+            border: 2px solid #fef08a;
+            box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45);
+            opacity: 0;
+            transition: opacity 0.18s ease;
+            pointer-events: none;
+            z-index: 15;
+            white-space: nowrap;
+        }
+        #warningBanner.show {
+            opacity: 1;
+        }
+        #bottomDock {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.42);
+            padding: 12px 22px 14px;
+            border-radius: 16px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+            z-index: 10;
+            min-width: 360px;
+            max-width: 96vw;
+        }
+        #gaugeBox {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #gaugeHeader {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #e2e8f0;
+            margin-bottom: 6px;
+            gap: 8px;
+        }
+        #grabStateTag {
+            font-size: 11px;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: #334155;
+            color: #cbd5e1;
+            white-space: nowrap;
+        }
+        #grabStateTag.active {
+            background: #16a34a;
+            color: #ffffff;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.65);
+        }
+        #balanceTrack {
+            position: relative;
+            width: 100%;
+            max-width: 440px;
+            height: 22px;
+            background: linear-gradient(90deg, #ef4444 0%, #f59e0b 22%, #22c55e 42%, #22c55e 58%, #f59e0b 78%, #ef4444 100%);
+            border-radius: 999px;
+            border: 2px solid #f8fafc;
+            overflow: hidden;
+        }
+        #balanceTrack.locked {
+            border-color: #4ade80;
+            box-shadow: 0 0 12px rgba(74, 222, 128, 0.55);
+        }
+        #centerMark {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #ffffff;
+            transform: translateX(-50%);
+        }
+        #balanceNeedle {
+            position: absolute;
+            top: 1px;
+            left: 50%;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid #0f172a;
+            transform: translateX(-50%);
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.85);
+        }
+        #actionRow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .ctrlBtn {
+            cursor: pointer;
+            border: none;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 14px;
+            padding: 10px 18px;
+            background: #334155;
+            color: #f8fafc;
+            transition: background 0.12s ease, transform 0.08s ease;
+        }
+        .ctrlBtn:active, .ctrlBtn.pressed {
+            background: #2563eb;
+            transform: scale(0.96);
+        }
+        #grabBtn {
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+        }
+        #grabBtn.active {
+            background: linear-gradient(135deg, #22c55e, #15803d);
+        }
+        #grabBtn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        /* ==========================================
+           全画面幅・中央寄せメインのカットイン演出（上下の線なし）
+           ========================================== */
+        #cutinOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            overflow: hidden;
+        }
+        #cutinOverlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        #cutinBand {
+            position: relative;
+            width: 125vw;
+            height: 52vh;
+            transform: rotate(-5deg) scaleY(0.15);
+            background:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 235, 59, 0.28) 0px,
+                    rgba(255, 235, 59, 0.28) 3px,
+                    transparent 3px,
+                    transparent 11px,
+                    rgba(127, 29, 29, 0.45) 11px,
+                    rgba(127, 29, 29, 0.45) 16px,
+                    transparent 16px,
+                    transparent 26px
+                ),
+                linear-gradient(95deg, #991b1b 0%, #dc2626 28%, #f97316 55%, #facc15 100%);
+            box-shadow: 0 0 60px rgba(0, 0, 0, 0.9), inset 0 0 40px rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow: hidden;
+        }
+        #cutinOverlay.active #cutinBand {
+            transform: rotate(-5deg) scaleY(1);
+        }
+
+        #cutinCenterContent {
+            position: relative;
+            z-index: 3;
+            width: 100vw;
+            max-width: 1060px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(12px, 2.5vw, 32px);
+            padding: 0 24px;
+        }
+
+        #cutinFlash {
+            position: absolute;
+            inset: 0;
+            background: #ffffff;
+            opacity: 0;
+            z-index: 5;
+            pointer-events: none;
+        }
+        #cutinOverlay.active #cutinFlash {
+            animation: cutinFlashAnim 0.35s ease-out forwards;
+        }
+        @keyframes cutinFlashAnim {
+            0% { opacity: 0.9; }
+            100% { opacity: 0; }
+        }
+
+        #cutinTextWrap {
+            position: relative;
+            z-index: 4;
+            transform: translateX(-80%) skewX(-14deg);
+            opacity: 0;
+            transition: transform 0.2s cubic-bezier(0.12, 0.92, 0.24, 1.08), opacity 0.14s ease;
+        }
+        #cutinOverlay.active #cutinTextWrap {
+            transform: translateX(0) skewX(-14deg);
+            opacity: 1;
+        }
+        #cutinText {
+            font-family: "Hiragino Mincho ProN", "Yu Mincho", "HGP行書体", serif;
+            font-size: clamp(34px, 5.8vw, 82px);
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            color: #090d16;
+            text-shadow:
+                -3px -3px 0 #fef08a,
+                 3px -3px 0 #fef08a,
+                -3px  3px 0 #fef08a,
+                 3px  3px 0 #fef08a,
+                 0px  0px 18px rgba(255, 255, 255, 0.95),
+                 8px  10px 0 rgba(0, 0, 0, 0.45);
+            white-space: nowrap;
+            animation: textJitter 0.08s infinite alternate;
+        }
+        @keyframes textJitter {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(2px, -2px) scale(1.015); }
+        }
+        #cutinSubBadge {
+            display: inline-block;
+            background: #090d16;
+            color: #facc15;
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            padding: 3px 14px;
+            margin-bottom: 6px;
+            border-left: 5px solid #ef4444;
+        }
+
+        #cutinCharWrap {
+            position: relative;
+            z-index: 3;
+            height: 112%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            transform: translateX(80%) scale(0.95);
+            opacity: 0;
+            transition: transform 0.2s cubic-bezier(0.12, 0.92, 0.24, 1.05), opacity 0.14s ease;
+            filter: drop-shadow(-10px 6px 0 #090d16) drop-shadow(0 0 18px rgba(255, 255, 255, 0.45));
+            flex-shrink: 0;
+        }
+        #cutinOverlay.active #cutinCharWrap {
+            transform: translateX(0) scale(1.04);
+            opacity: 1;
+        }
+        #cutinCharImg {
+            height: 100%;
+            width: auto;
+            max-height: 54vh;
+            object-fit: contain;
+            display: block;
+        }
+
+        /* ==========================================
+           タイトル＆ゲームオーバー＆ランキングUI
+           ========================================== */
+        #titleOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(3px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 22;
+            transition: opacity 0.25s ease;
+        }
+        #titleOverlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #titleCard {
+            background: rgba(15, 23, 42, 0.94);
+            border: 2px solid #38bdf8;
+            border-radius: 20px;
+            padding: 34px 44px;
+            text-align: center;
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+            max-width: 92vw;
+        }
+        #gameTitle {
+            margin: 0 0 12px;
+            font-size: 44px;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            color: #f8fafc;
+            text-shadow: 0 4px 18px rgba(56, 189, 248, 0.45);
+        }
+        #titleSub {
+            margin: 0 0 24px;
+            font-size: 14px;
+            color: #cbd5e1;
+            line-height: 1.75;
+        }
+        .nameInputRow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+        .nameInputRow label {
+            font-size: 13px;
+            font-weight: bold;
+            color: #94a3b8;
+        }
+        .playerNameInput {
+            user-select: text;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 7px 12px;
+            color: #f8fafc;
+            font-size: 14px;
+            font-weight: bold;
+            width: 170px;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+        .playerNameInput:focus {
+            border-color: #38bdf8;
+        }
+        .titleBtnRow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        #startBtn {
+            cursor: pointer;
+            border: none;
+            border-radius: 12px;
+            padding: 13px 38px;
+            font-size: 18px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #facc15, #f59e0b);
+            color: #0f172a;
+            box-shadow: 0 6px 20px rgba(250, 204, 21, 0.42);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        #startBtn:hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+        }
+        #startBtn:active {
+            transform: scale(0.97);
+        }
+        #titleRankBtn {
+            cursor: pointer;
+            border: 1px solid #facc15;
+            border-radius: 12px;
+            padding: 13px 22px;
+            font-size: 15px;
+            font-weight: 800;
+            background: rgba(30, 41, 59, 0.95);
+            color: #fde047;
+            transition: background 0.15s ease, transform 0.08s ease;
+        }
+        #titleRankBtn:hover {
+            background: rgba(51, 65, 85, 0.95);
+        }
+
+        /* ゲームオーバー＆ランキングカード */
+        #gameOverOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.82);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 25;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+        #gameOverOverlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #gameOverCard {
+            background: #0f172a;
+            border: 2px solid #facc15;
+            border-radius: 18px;
+            padding: 24px 32px;
+            text-align: center;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+            width: min(550px, 94vw);
+            max-height: 92vh;
+            overflow-y: auto;
+        }
+        #gameOverCard h1 {
+            margin: 0 0 8px;
+            font-size: 26px;
+            color: #f87171;
+        }
+        #rankInBadge {
+            display: none;
+            margin: 4px auto 10px;
+            padding: 5px 16px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #facc15, #f97316);
+            color: #090d16;
+            font-weight: 900;
+            font-size: 14px;
+            letter-spacing: 0.06em;
+            box-shadow: 0 4px 14px rgba(250, 204, 21, 0.45);
+        }
+        #rankInBadge.show {
+            display: inline-block;
+        }
+        #resultText {
+            margin: 6px 0 14px;
+            font-size: 14px;
+            line-height: 1.65;
+            color: #e2e8f0;
+        }
+
+        .rankingSection {
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin: 12px 0 16px;
+            text-align: left;
+        }
+        .rankingHeader {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #fde047;
+        }
+        .rankingTable {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .rankingTable th {
+            color: #94a3b8;
+            font-weight: bold;
+            padding: 4px 6px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+            text-align: left;
+        }
+        .rankingTable td {
+            padding: 6px 6px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            color: #f1f5f9;
+        }
+        .rankingTable tr.highlightRow {
+            background: rgba(250, 204, 21, 0.2);
+        }
+        .rankingTable tr.highlightRow td {
+            color: #fef08a;
+            font-weight: 800;
+        }
+        .rankMedal {
+            font-weight: 900;
+            white-space: nowrap;
+        }
+        .rankScore {
+            color: #facc15;
+            font-weight: 800;
+            text-align: right;
+        }
+        .rankTime {
+            color: #38bdf8;
+            text-align: right;
+        }
+        .rankStation {
+            color: #c084fc;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        #retryBtn {
+            cursor: pointer;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #facc15, #f59e0b);
+            color: #1e293b;
+            box-shadow: 0 4px 14px rgba(250, 204, 21, 0.35);
+        }
+        #retryBtn:hover {
+            filter: brightness(1.06);
+        }
+
+        /* ランキング専用モーダル */
+        #rankingModal {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(3px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 35;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        #rankingModal.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #rankingModalCard {
+            background: #0f172a;
+            border: 2px solid #facc15;
+            border-radius: 18px;
+            padding: 24px 30px;
+            width: min(550px, 94vw);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.7);
+            text-align: center;
+        }
+        #rankingModalCard h2 {
+            margin: 0 0 10px;
+            font-size: 22px;
+            color: #fde047;
+        }
+        .modalFooterBtns {
+            display: flex;
+            justify-content: center;
+            margin-top: 14px;
+        }
+        #closeRankModalBtn {
+            cursor: pointer;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 32px;
+            font-size: 14px;
+            font-weight: bold;
+            background: #334155;
+            color: #f8fafc;
+        }
+        #closeRankModalBtn:hover {
+            background: #475569;
+        }
+        #errorBox {
+            position: fixed;
+            bottom: 132px;
+            left: 12px;
+            background: rgba(185, 28, 28, 0.92);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            display: none;
+            z-index: 30;
+        }
+    </style>
+    <script>
+        window.addEventListener("error", (e) => {
+            const box = document.getElementById("errorBox");
+            if (box) {
+                box.style.display = "block";
+                box.textContent = "エラー: " + (e.message || e.error);
+            }
+        });
+    </script>
+    <script type="module">
+        import * as THREE from "three";
+
+        // ==========================================
+        // 0. ファンタジー銀河路線・駅ランク定義（地上→空→宇宙→銀河→神域）
+        // ==========================================
+        const FANTASY_STATIONS = [
+            { name: "いつもの駅前（発車）", short: "いつもの駅前", badge: "日常ランク — まだ普通の通勤電車" },
+            { name: "遠くの駅", short: "遠くの駅", badge: "遠征ランク — 遠くのまだ普通の通勤電車" },
+            { name: "☁️ 雲の上駅", short: "雲の上駅", badge: "天空ランク — 電車が空へ浮かび上がる" },
+            { name: "🌙 月面クレーター駅", short: "月面クレーター駅", badge: "衛星ランク — 重力が怪しくなってくる" },
+            { name: "🔴 火星コロニー前", short: "火星コロニー前", badge: "惑星ランク — 社畜たちの遠征が加速" },
+            { name: "🪐 土星リング通り", short: "土星リング通り", badge: "太陽系ランク — 輪っかをすり抜ける激しい揺れ" },
+            { name: "✨ 天の川ジャンクション", short: "天の川JCT", badge: "星団ランク — 無数の星々の中を爆走" },
+            { name: "🌌 銀河鉄道中央駅", short: "銀河鉄道中央駅", badge: "銀河ランク — 銀河の覇者クラス" },
+            { name: "🕳️ ブラックホール際駅", short: "BH際駅", badge: "超重力ランク — 強烈な重力と押し込み" },
+            { name: "🌠 アンドロメダ終点", short: "アンドロメダ終点", badge: "外銀河ランク — 銀河を超えた領域" },
+            { name: "🌀 次元のはざま駅", short: "次元のはざま駅", badge: "時空超越ランク — 時空が歪む伝説の通勤者" },
+            { name: "👑 宇宙の果て・神域（最高到達点）", short: "宇宙の果て・神域", badge: "神域ランク — 満員電車を完全に制した神の領域" }
+        ];
+
+        function getCurrentStationDisplay(stageCount) {
+            if (stageCount < FANTASY_STATIONS.length) {
+                return FANTASY_STATIONS[stageCount].name;
+            }
+            const loopNum = stageCount - FANTASY_STATIONS.length + 2;
+            return `👑 宇宙の果て・神域 (第${loopNum}周)`;
+        }
+
+        function getCurrentStationShort(stageCount) {
+            if (stageCount < FANTASY_STATIONS.length) {
+                return FANTASY_STATIONS[stageCount].short;
+            }
+            const loopNum = stageCount - FANTASY_STATIONS.length + 2;
+            return `👑 神域・第${loopNum}周`;
+        }
+
+        // ==========================================
+        // 0.2 ランキング管理（localStorage 永続保存 TOP5・削除不可）
+        // ==========================================
+        const RANKING_STORAGE_KEY = "densha_tae_fantasy_ranking_v1";
+        const PLAYER_NAME_STORAGE_KEY = "densha_tae_player_name_v1";
+        const MAX_RANKING_ENTRIES = 5;
+
+        function loadRanking() {
+            try {
+                const raw = localStorage.getItem(RANKING_STORAGE_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveRanking(list) {
+            try {
+                localStorage.setItem(RANKING_STORAGE_KEY, JSON.stringify(list));
+            } catch {
+                // 無視
+            }
+        }
+
+        function getSavedPlayerName() {
+            try {
+                return localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || "名無しの社畜";
+            } catch {
+                return "名無しの社畜";
+            }
+        }
+
+        function setSavedPlayerName(name) {
+            const clean = (name || "").trim().slice(0, 10) || "名無しの社畜";
+            try {
+                localStorage.setItem(PLAYER_NAME_STORAGE_KEY, clean);
+            } catch {
+                // 無視
+            }
+            return clean;
+        }
+
+        function recordScoreToRanking(playerName, scoreVal, timeVal, stationShortName) {
+            const list = loadRanking();
+            const entryId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const newEntry = {
+                id: entryId,
+                name: setSavedPlayerName(playerName),
+                score: Math.floor(scoreVal),
+                time: Number(timeVal.toFixed(1)),
+                station: stationShortName
+            };
+            list.push(newEntry);
+            list.sort((a, b) => (b.score - a.score) || (b.time - a.time));
+            const trimmed = list.slice(0, MAX_RANKING_ENTRIES);
+            saveRanking(trimmed);
+
+            const rankIndex = trimmed.findIndex((item) => item.id === entryId);
+            return {
+                ranking: trimmed,
+                rank: rankIndex >= 0 ? rankIndex + 1 : null,
+                highlightId: entryId
+            };
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function renderRankingTable(tbodyEl, rankingList, highlightId = null) {
+            if (!tbodyEl) return;
+            if (rankingList.length === 0) {
+                tbodyEl.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:14px 0;">まだ記録がありません。銀河の果てまで耐え抜こう！</td></tr>`;
+                return;
+            }
+            const medals = ["🥇 1位", "🥈 2位", "🥉 3位", "4位", "5位"];
+            tbodyEl.innerHTML = rankingList.map((item, idx) => {
+                const isNew = highlightId && item.id === highlightId;
+                return `
+                    <tr class="${isNew ? "highlightRow" : ""}">
+                        <td class="rankMedal">${medals[idx] || `${idx + 1}位`}</td>
+                        <td>${escapeHtml(item.name)}${isNew ? " 🆕" : ""}</td>
+                        <td class="rankScore">${item.score.toLocaleString()} pt</td>
+                        <td class="rankTime">${item.time.toFixed(1)}s</td>
+                        <td class="rankStation">${escapeHtml(item.station)}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        // ==========================================
+        // 0.5 Web Audio API 電車環境音＆効果音シンセサイザー
+        // ==========================================
+        class TrainSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.isMuted = false;
+                this.isRunning = false;
+                this.noiseBuffer = null;
+                this.clackTimer = 0;
+                this.clackStep = 0;
+                this.motorOsc = null;
+                this.motorGain = null;
+                this.rumbleGain = null;
+            }
+
+            init() {
+                if (this.ctx) {
+                    if (this.ctx.state === "suspended") {
+                        this.ctx.resume();
+                    }
+                    return;
+                }
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = this.isMuted ? 0 : 0.42;
+                this.masterGain.connect(this.ctx.destination);
+
+                const sampleRate = this.ctx.sampleRate;
+                const length = sampleRate * 2;
+                this.noiseBuffer = this.ctx.createBuffer(1, length, sampleRate);
+                const data = this.noiseBuffer.getChannelData(0);
+                for (let i = 0; i < length; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const rumbleSrc = this.ctx.createBufferSource();
+                rumbleSrc.buffer = this.noiseBuffer;
+                rumbleSrc.loop = true;
+
+                const rumbleFilter = this.ctx.createBiquadFilter();
+                rumbleFilter.type = "lowpass";
+                rumbleFilter.frequency.value = 145;
+                rumbleFilter.Q.value = 1.2;
+
+                this.rumbleGain = this.ctx.createGain();
+                this.rumbleGain.gain.value = 0.001;
+
+                rumbleSrc.connect(rumbleFilter);
+                rumbleFilter.connect(this.rumbleGain);
+                this.rumbleGain.connect(this.masterGain);
+                rumbleSrc.start();
+
+                this.motorOsc = this.ctx.createOscillator();
+                this.motorOsc.type = "triangle";
+                this.motorOsc.frequency.value = 115;
+
+                const motorFilter = this.ctx.createBiquadFilter();
+                motorFilter.type = "bandpass";
+                motorFilter.frequency.value = 220;
+                motorFilter.Q.value = 3.5;
+
+                this.motorGain = this.ctx.createGain();
+                this.motorGain.gain.value = 0.001;
+
+                this.motorOsc.connect(motorFilter);
+                motorFilter.connect(this.motorGain);
+                this.motorGain.connect(this.masterGain);
+                this.motorOsc.start();
+            }
+
+            startAmbient() {
+                this.init();
+                this.isRunning = true;
+                this.clackTimer = 0.25;
+                this.clackStep = 0;
+                const now = this.ctx.currentTime;
+                this.rumbleGain.gain.setTargetAtTime(0.45, now, 0.3);
+                this.motorGain.gain.setTargetAtTime(0.055, now, 0.3);
+            }
+
+            stopAmbient() {
+                this.isRunning = false;
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.rumbleGain.gain.setTargetAtTime(0.001, now, 0.25);
+                this.motorGain.gain.setTargetAtTime(0.001, now, 0.25);
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.masterGain && this.ctx) {
+                    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.42, this.ctx.currentTime, 0.05);
+                }
+                return !this.isMuted;
+            }
+
+            playRailClack(pitchScale = 1.0) {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(92 * pitchScale, now);
+                osc.frequency.exponentialRampToValueAtTime(36, now + 0.09);
+
+                const oscGain = this.ctx.createGain();
+                oscGain.gain.setValueAtTime(0.42, now);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+                osc.connect(oscGain);
+                oscGain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.12);
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = this.noiseBuffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = "bandpass";
+                filter.frequency.value = 680 * pitchScale;
+                filter.Q.value = 2.4;
+
+                const nGain = this.ctx.createGain();
+                nGain.gain.setValueAtTime(0.24, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                noise.connect(filter);
+                filter.connect(nGain);
+                nGain.connect(this.masterGain);
+                noise.start(now);
+                noise.stop(now + 0.09);
+            }
+
+            playBrakeSqueal() {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(1450, now);
+                osc.frequency.linearRampToValueAtTime(980, now + 0.65);
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = "bandpass";
+                filter.frequency.value = 1600;
+                filter.Q.value = 8;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.09, now + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.78);
+            }
+
+            playCutinSlash() {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(1280, now + 0.14);
+                osc.frequency.exponentialRampToValueAtTime(640, now + 0.36);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+
+            playStationLevelUp() {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    osc.type = "sine";
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.14, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.32);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.35);
+                });
+            }
+
+            update(delta, elapsed, isBraking) {
+                if (!this.isRunning || !this.ctx) return;
+
+                if (this.motorOsc) {
+                    const targetFreq = isBraking ? 82 : 118 + Math.sin(elapsed * 0.8) * 14;
+                    this.motorOsc.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.1);
+                }
+
+                this.clackTimer -= delta;
+                if (this.clackTimer <= 0) {
+                    const pattern = [
+                        { pitch: 1.06, next: 0.14 },
+                        { pitch: 0.92, next: 0.44 },
+                        { pitch: 1.04, next: 0.14 },
+                        { pitch: 0.90, next: 0.62 }
+                    ];
+                    const step = pattern[this.clackStep % pattern.length];
+                    this.playRailClack(step.pitch);
+                    this.clackTimer = step.next;
+                    this.clackStep++;
+                }
+            }
+        }
+
+        const soundEngine = new TrainSoundEngine();
+
+        // ==========================================
+        // 1. レンダラー＆シーン＆車内固定カメラ
+        // ==========================================
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const canvas = document.querySelector("#myCanvas");
+
+        const renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: true
+        });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1e293b);
+
+        const camera = new THREE.PerspectiveCamera(56, width / height, 1, 2000);
+        const baseCamPos = new THREE.Vector3(0, 168, 255);
+        const baseCamLook = new THREE.Vector3(0, 120, -80);
+        camera.position.copy(baseCamPos);
+        camera.lookAt(baseCamLook);
+
+        // ==========================================
+        // 2. UI 参照
+        // ==========================================
+        const timeEl = document.querySelector("#timeVal");
+        const stationEl = document.querySelector("#stationVal");
+        const scoreEl = document.querySelector("#scoreVal");
+        const balanceTrackEl = document.querySelector("#balanceTrack");
+        const needleEl = document.querySelector("#balanceNeedle");
+        const grabStateTag = document.querySelector("#grabStateTag");
+        const warningBanner = document.querySelector("#warningBanner");
+        const titleOverlay = document.querySelector("#titleOverlay");
+        const startBtn = document.querySelector("#startBtn");
+        const gameOverOverlay = document.querySelector("#gameOverOverlay");
+        const resultTextEl = document.querySelector("#resultText");
+        const rankInBadge = document.querySelector("#rankInBadge");
+        const gameOverRankingBody = document.querySelector("#gameOverRankingBody");
+        const modalRankingBody = document.querySelector("#modalRankingBody");
+        const rankingModal = document.querySelector("#rankingModal");
+        const gameOverNameInput = document.querySelector("#gameOverNameInput");
+        const leftBtn = document.querySelector("#leftBtn");
+        const rightBtn = document.querySelector("#rightBtn");
+        const grabBtn = document.querySelector("#grabBtn");
+        const cutinOverlay = document.querySelector("#cutinOverlay");
+        const cutinTextEl = document.querySelector("#cutinText");
+        const soundToggleBtn = document.querySelector("#soundToggleBtn");
+
+        gameOverNameInput.value = getSavedPlayerName();
+
+        let lastRecordedEntryId = null;
+
+        gameOverNameInput.addEventListener("input", () => {
+            const clean = (gameOverNameInput.value || "").trim().slice(0, 10) || "名無しの社畜";
+            setSavedPlayerName(clean);
+
+            if (lastRecordedEntryId) {
+                const list = loadRanking();
+                const target = list.find((item) => item.id === lastRecordedEntryId);
+                if (target) {
+                    target.name = clean;
+                    saveRanking(list);
+                    renderRankingTable(gameOverRankingBody, list, lastRecordedEntryId);
+                    renderRankingTable(modalRankingBody, list, lastRecordedEntryId);
+                }
+            }
+        });
+
+        function openRankingModal() {
+            renderRankingTable(modalRankingBody, loadRanking(), lastRecordedEntryId);
+            rankingModal.classList.add("show");
+        }
+
+        function closeRankingModal() {
+            rankingModal.classList.remove("show");
+        }
+
+        document.querySelector("#rankHudBtn").addEventListener("click", openRankingModal);
+        document.querySelector("#titleRankBtn").addEventListener("click", openRankingModal);
+        document.querySelector("#closeRankModalBtn").addEventListener("click", closeRankingModal);
+        rankingModal.addEventListener("click", (e) => {
+            if (e.target === rankingModal) closeRankingModal();
+        });
+
+        soundToggleBtn.addEventListener("click", () => {
+            soundEngine.init();
+            const isOn = soundEngine.toggleMute();
+            soundToggleBtn.textContent = isOn ? "🔊 サウンド ON" : "🔇 サウンド OFF";
+        });
+
+        // ==========================================
+        // 3. ライティング（車内蛍光灯）
+        // ==========================================
+        scene.add(new THREE.AmbientLight(0xf1f5f9, 1.05));
+
+        const cabinLight1 = new THREE.PointLight(0xffffff, 1.8, 900);
+        cabinLight1.position.set(0, 245, 90);
+        cabinLight1.castShadow = true;
+        scene.add(cabinLight1);
+
+        const cabinLight2 = new THREE.PointLight(0xf8fafc, 1.6, 900);
+        cabinLight2.position.set(0, 245, -180);
+        scene.add(cabinLight2);
+
+        // ==========================================
+        // 4. 電車車内の3Dモデル（床・壁・窓・座席・つり革・手すり）
+        // ==========================================
+        const trainGroup = new THREE.Group();
+        scene.add(trainGroup);
+
+        const CAR_HALF_W = 142;
+        const CAR_HEIGHT = 255;
+        const CAR_LENGTH = 900;
+
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+        const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+        const seatMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 });
+        const silverMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
+        const strapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+        const lampMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0xe0f2fe,
+            emissiveIntensity: 1.2
+        });
+
+        const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(CAR_HALF_W * 2, 10, CAR_LENGTH), floorMat);
+        floorMesh.position.set(0, -5, -80);
+        floorMesh.receiveShadow = true;
+        trainGroup.add(floorMesh);
+
+        const ceilingMesh = new THREE.Mesh(new THREE.BoxGeometry(CAR_HALF_W * 2, 12, CAR_LENGTH), ceilingMat);
+        ceilingMesh.position.set(0, CAR_HEIGHT + 6, -80);
+        trainGroup.add(ceilingMesh);
+
+        for (const lx of [-52, 52]) {
+            const lampStrip = new THREE.Mesh(new THREE.BoxGeometry(12, 4, CAR_LENGTH - 80), lampMat);
+            lampStrip.position.set(lx, CAR_HEIGHT - 1, -80);
+            trainGroup.add(lampStrip);
+        }
+
+        const windowPaneMat = new THREE.MeshStandardMaterial({
+            color: 0x0f172a,
+            emissive: 0x1e293b,
+            emissiveIntensity: 0.45,
+            roughness: 0.15
+        });
+
+        for (const side of [-1, 1]) {
+            const wx = side * CAR_HALF_W;
+
+            const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(10, 105, CAR_LENGTH), wallMat);
+            lowerWall.position.set(wx, 52.5, -80);
+            trainGroup.add(lowerWall);
+
+            const upperWall = new THREE.Mesh(new THREE.BoxGeometry(10, 58, CAR_LENGTH), wallMat);
+            upperWall.position.set(wx, 226, -80);
+            trainGroup.add(upperWall);
+
+            for (let z = -420; z <= 260; z += 136) {
+                const pillar = new THREE.Mesh(new THREE.BoxGeometry(12, 95, 24), wallMat);
+                pillar.position.set(wx, 152, z);
+                trainGroup.add(pillar);
+
+                const glass = new THREE.Mesh(new THREE.BoxGeometry(4, 92, 112), windowPaneMat);
+                glass.position.set(wx + side * 1, 152, z + 68);
+                trainGroup.add(glass);
+            }
+
+            const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(44, 14, CAR_LENGTH - 120), seatMat);
+            seatCushion.position.set(wx - side * 24, 44, -80);
+            seatCushion.receiveShadow = true;
+            trainGroup.add(seatCushion);
+
+            const seatBack = new THREE.Mesh(new THREE.BoxGeometry(12, 54, CAR_LENGTH - 120), seatMat);
+            seatBack.position.set(wx - side * 10, 74, -80);
+            trainGroup.add(seatBack);
+
+            for (let z = -340; z <= 220; z += 140) {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, CAR_HEIGHT, 10), silverMat);
+                pole.position.set(wx - side * 46, CAR_HEIGHT / 2, z);
+                trainGroup.add(pole);
+            }
+        }
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(CAR_HALF_W * 2, CAR_HEIGHT, 12), wallMat);
+        backWall.position.set(0, CAR_HEIGHT / 2, -480);
+        trainGroup.add(backWall);
+
+        const gangwayDoor = new THREE.Mesh(
+            new THREE.BoxGeometry(76, 205, 14),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4 })
+        );
+        gangwayDoor.position.set(0, 102.5, -478);
+        trainGroup.add(gangwayDoor);
+
+        const straps = [];
+
+        for (const sx of [-58, 58]) {
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, CAR_LENGTH - 100, 10), silverMat);
+            bar.rotation.x = Math.PI / 2;
+            bar.position.set(sx, 224, -80);
+            trainGroup.add(bar);
+
+            for (let z = -360; z <= 220; z += 58) {
+                const strapPivot = new THREE.Group();
+                strapPivot.position.set(sx, 224, z);
+
+                const belt = new THREE.Mesh(new THREE.BoxGeometry(3, 24, 1.5), strapMat);
+                belt.position.y = -12;
+
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(7, 1.8, 8, 18), strapMat);
+                ring.position.y = -29;
+
+                strapPivot.add(belt, ring);
+                trainGroup.add(strapPivot);
+                straps.push({ pivot: strapPivot, phase: Math.random() * Math.PI * 2 });
+            }
+        }
+
+        // ==========================================
+        // 中央出現つり革（カットイン後に出現して掴まる専用つり革）
+        // ==========================================
+        const PLAYER_START_Z = 58;
+        const centerHeroStrap = new THREE.Group();
+        const heroStrapRod = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 68, 10), silverMat);
+        heroStrapRod.position.y = 34;
+
+        const heroStrapBelt = new THREE.Mesh(
+            new THREE.BoxGeometry(4.5, 28, 2),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 })
+        );
+        heroStrapBelt.position.y = -14;
+
+        const heroStrapRingMat = new THREE.MeshStandardMaterial({
+            color: 0x4ade80,
+            emissive: 0x16a34a,
+            emissiveIntensity: 0.9,
+            roughness: 0.25
+        });
+        const heroStrapRing = new THREE.Mesh(new THREE.TorusGeometry(8.5, 2.3, 10, 24), heroStrapRingMat);
+        heroStrapRing.position.y = -33;
+
+        centerHeroStrap.add(heroStrapRod, heroStrapBelt, heroStrapRing);
+        centerHeroStrap.position.set(-14, 320, PLAYER_START_Z);
+        centerHeroStrap.visible = false;
+        trainGroup.add(centerHeroStrap);
+
+        // ==========================================
+        // 5. プレイヤー：額がすっきり見えるシンプルな黒髪＋表情変化モデル
+        // ==========================================
+        function addToonOutline(mesh, scale = 1.07) {
+            const outlineMat = new THREE.MeshBasicMaterial({
+                color: 0x090d16,
+                side: THREE.BackSide
+            });
+            const outline = new THREE.Mesh(mesh.geometry, outlineMat);
+            outline.scale.setScalar(scale);
+            mesh.add(outline);
+        }
+
+        function createSalaryman() {
+            const root = new THREE.Group();
+
+            const suitMat = new THREE.MeshToonMaterial({ color: 0x1e293b });
+            const shirtMat = new THREE.MeshToonMaterial({ color: 0xffffff });
+            const tieMat = new THREE.MeshToonMaterial({ color: 0xdc2626 });
+            const skinMat = new THREE.MeshToonMaterial({ color: 0xfcd5b5 });
+            const hairMat = new THREE.MeshToonMaterial({ color: 0x111827 });
+            const shoeMat = new THREE.MeshToonMaterial({ color: 0x090d16 });
+            const bagMat = new THREE.MeshToonMaterial({ color: 0x451a03 });
+            const inkMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+            const whiteEyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const mouthInnerMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
+            const tearMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+            for (const side of [-1, 1]) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 6.5, 74, 12), suitMat);
+                leg.position.set(side * 11, 41, 0);
+                leg.castShadow = true;
+                addToonOutline(leg, 1.09);
+                root.add(leg);
+
+                const shoe = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 22), shoeMat);
+                shoe.position.set(side * 11, 4, 4);
+                shoe.castShadow = true;
+                root.add(shoe);
+            }
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(38, 56, 22), suitMat);
+            torso.position.set(0, 104, 0);
+            torso.castShadow = true;
+            addToonOutline(torso, 1.06);
+            root.add(torso);
+
+            const shirtV = new THREE.Mesh(new THREE.BoxGeometry(14, 24, 23), shirtMat);
+            shirtV.position.set(0, 118, 0.5);
+            root.add(shirtV);
+
+            const tie = new THREE.Mesh(new THREE.BoxGeometry(5, 34, 24), tieMat);
+            tie.position.set(0, 108, 0.8);
+            addToonOutline(tie, 1.12);
+            root.add(tie);
+
+            const headGroup = new THREE.Group();
+            headGroup.position.set(0, 152, 0);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(16, 18, 16), skinMat);
+            head.scale.set(0.95, 1.08, 0.98);
+            head.castShadow = true;
+            addToonOutline(head, 1.06);
+            headGroup.add(head);
+
+            // おでこに被らないすっきりした黒髪（後ろに少し傾けて自然な生え際に）
+            const hair = new THREE.Mesh(
+                new THREE.SphereGeometry(16.4, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.48),
+                hairMat
+            );
+            hair.position.set(0, 2.8, -1.6);
+            hair.scale.set(0.98, 1.02, 1.02);
+            hair.rotation.x = -0.28;
+            hair.castShadow = true;
+            addToonOutline(hair, 1.04);
+            headGroup.add(hair);
+
+            const brows = [];
+            const pupils = [];
+            const eyeWhites = [];
+            const tears = [];
+
+            for (const side of [-1, 1]) {
+                const brow = new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.4, 1.4), inkMat);
+                brow.position.set(side * 5.6, 4.0, 15.1);
+                headGroup.add(brow);
+                brows.push(brow);
+
+                const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(2.5, 10, 10), whiteEyeMat);
+                eyeWhite.scale.set(1.15, 0.85, 0.5);
+                eyeWhite.position.set(side * 5.5, 1.2, 15.2);
+                headGroup.add(eyeWhite);
+                eyeWhites.push(eyeWhite);
+
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(1.35, 8, 8), inkMat);
+                pupil.scale.set(1, 1, 0.5);
+                pupil.position.set(side * 5.5, 1.2, 16.0);
+                headGroup.add(pupil);
+                pupils.push(pupil);
+
+                const tearGroup = new THREE.Group();
+                tearGroup.position.set(side * 6.4, -1.4, 15.6);
+                tearGroup.visible = false;
+
+                const drop1 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 8), tearMat);
+                drop1.scale.set(0.85, 1.5, 0.6);
+                drop1.position.set(0, -1.5, 0);
+
+                const drop2 = new THREE.Mesh(new THREE.SphereGeometry(1.2, 8, 8), tearMat);
+                drop2.scale.set(0.8, 1.4, 0.6);
+                drop2.position.set(side * 0.6, -5.5, -0.2);
+
+                tearGroup.add(drop1, drop2);
+                headGroup.add(tearGroup);
+                tears.push({ group: tearGroup, drop1, drop2 });
+            }
+
+            const mouthGroup = new THREE.Group();
+            mouthGroup.position.set(0, -6.2, 15.0);
+
+            const mouthInner = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.2, 1.5), mouthInnerMat);
+            addToonOutline(mouthInner, 1.15);
+            mouthGroup.add(mouthInner);
+
+            const teeth = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.0, 1.6), whiteEyeMat);
+            teeth.position.set(0, 0.8, 0.2);
+            mouthGroup.add(teeth);
+
+            headGroup.add(mouthGroup);
+            root.add(headGroup);
+
+            const leftArmPivot = new THREE.Group();
+            leftArmPivot.position.set(-22, 128, 0);
+            const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5, 48, 10), suitMat);
+            leftArm.position.set(0, -22, 0);
+            leftArm.castShadow = true;
+            addToonOutline(leftArm, 1.09);
+            const leftHand = new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 10), skinMat);
+            leftHand.position.set(0, -47, 0);
+            addToonOutline(leftHand, 1.12);
+            leftArmPivot.add(leftArm, leftHand);
+            root.add(leftArmPivot);
+
+            const rightArmPivot = new THREE.Group();
+            rightArmPivot.position.set(22, 128, 0);
+            const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5, 48, 10), suitMat);
+            rightArm.position.set(0, -22, 0);
+            rightArm.castShadow = true;
+            addToonOutline(rightArm, 1.09);
+            const rightHand = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 10), skinMat);
+            rightHand.position.set(0, -47, 0);
+            addToonOutline(rightHand, 1.12);
+            const briefcase = new THREE.Mesh(new THREE.BoxGeometry(8, 26, 36), bagMat);
+            briefcase.position.set(3, -62, 2);
+            briefcase.castShadow = true;
+            addToonOutline(briefcase, 1.06);
+            rightArmPivot.add(rightArm, rightHand, briefcase);
+            root.add(rightArmPivot);
+
+            root.userData = {
+                leftArmPivot,
+                rightArmPivot,
+                briefcase,
+                headGroup,
+                brows,
+                pupils,
+                eyeWhites,
+                tears,
+                mouthGroup,
+                mouthInner,
+                teeth
+            };
+            return root;
+        }
+
+        const player = createSalaryman();
+        const PLAYER_RADIUS = 23;
+        player.position.set(0, 0, PLAYER_START_Z);
+        trainGroup.add(player);
+
+        // ==========================================
+        // 6. 満員電車の乗客たち（手前かぶり時の半透明化＋背丈・配置バランス微調整）
+        // ==========================================
+        const passengers = [];
+        const coatColors = [0x334155, 0x475569, 0x1e3a8a, 0x3f3f46, 0x57534e, 0x7f1d1d, 0x14532d, 0x78350f];
+
+        function createPassenger(isSeated = false) {
+            const p = new THREE.Group();
+            const color = coatColors[Math.floor(Math.random() * coatColors.length)];
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color,
+                roughness: 0.75,
+                transparent: true,
+                opacity: 1.0
+            });
+            const headMat = new THREE.MeshStandardMaterial({
+                color: 0xfbd3b3,
+                roughness: 0.65,
+                transparent: true,
+                opacity: 1.0
+            });
+            const hairMat = new THREE.MeshStandardMaterial({
+                color: 0x18181b,
+                roughness: 0.85,
+                transparent: true,
+                opacity: 1.0
+            });
+
+            if (isSeated) {
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(34, 48, 22), bodyMat);
+                torso.position.y = 74;
+                const legs = new THREE.Mesh(new THREE.BoxGeometry(32, 34, 32), bodyMat);
+                legs.position.set(0, 34, 12);
+                const head = new THREE.Mesh(new THREE.SphereGeometry(14.5, 14, 12), headMat);
+                head.position.y = 114;
+                const hair = new THREE.Mesh(
+                    new THREE.SphereGeometry(15, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                    hairMat
+                );
+                hair.position.y = 116;
+                p.add(torso, legs, head, hair);
+            } else {
+                const heightScale = 0.86 + Math.random() * 0.10;
+                const torso = new THREE.Mesh(new THREE.CylinderGeometry(16, 18, 92, 12), bodyMat);
+                torso.position.y = 66;
+                torso.castShadow = true;
+
+                const shoulders = new THREE.Mesh(new THREE.BoxGeometry(40, 26, 22), bodyMat);
+                shoulders.position.y = 110;
+                shoulders.castShadow = true;
+
+                const head = new THREE.Mesh(new THREE.SphereGeometry(15, 14, 12), headMat);
+                head.position.y = 142;
+                head.castShadow = true;
+
+                const hair = new THREE.Mesh(
+                    new THREE.SphereGeometry(15.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+                    hairMat
+                );
+                hair.position.y = 144;
+
+                p.add(torso, shoulders, head, hair);
+                p.scale.y = heightScale;
+            }
+            p.userData.mats = [bodyMat, headMat, hairMat];
+            return p;
+        }
+
+        for (const side of [-1, 1]) {
+            for (let z = -340; z <= 180; z += 56) {
+                const seated = createPassenger(true);
+                seated.position.set(side * (CAR_HALF_W - 26), 0, z);
+                seated.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+                trainGroup.add(seated);
+            }
+        }
+
+        const standingSlots = [
+            { x: -54, z: 58, pusherSide: -1 },
+            { x: 54, z: 58, pusherSide: 1 },
+            { x: -58, z: 22, pusherSide: -1 },
+            { x: 58, z: 22, pusherSide: 1 },
+            { x: -30, z: 8, pusherSide: 0 },
+            { x: 30, z: 8, pusherSide: 0 },
+            { x: -78, z: 40, pusherSide: 0 },
+            { x: 78, z: 40, pusherSide: 0 },
+            { x: -42, z: -28, pusherSide: 0 },
+            { x: 42, z: -28, pusherSide: 0 },
+            { x: 0, z: -36, pusherSide: 0 },
+            { x: -72, z: -60, pusherSide: 0 },
+            { x: 72, z: -60, pusherSide: 0 },
+            { x: -32, z: -88, pusherSide: 0 },
+            { x: 32, z: -88, pusherSide: 0 },
+            { x: -68, z: -120, pusherSide: 0 },
+            { x: 68, z: -120, pusherSide: 0 },
+            { x: 0, z: -130, pusherSide: 0 },
+            { x: -46, z: -170, pusherSide: 0 },
+            { x: 46, z: -170, pusherSide: 0 },
+            { x: -76, z: 94, pusherSide: 0 },
+            { x: 76, z: 94, pusherSide: 0 }
+        ];
+
+        for (const slot of standingSlots) {
+            const pMesh = createPassenger(false);
+            pMesh.position.set(slot.x, 0, slot.z);
+            pMesh.rotation.y = (Math.random() - 0.5) * Math.PI * 2;
+            trainGroup.add(pMesh);
+            passengers.push({
+                mesh: pMesh,
+                baseX: slot.x,
+                baseZ: slot.z,
+                x: slot.x,
+                z: slot.z,
+                vx: 0,
+                vz: 0,
+                radius: 22,
+                pusherSide: slot.pusherSide,
+                phase: Math.random() * Math.PI * 2,
+                bumpTilt: 0,
+                currentOpacity: 1.0
+            });
+        }
+
+        // ==========================================
+        // 7. 操作入力（← → 微動 ＆ ↑ カットイン→つり革掴まり）
+        // ==========================================
+        const pressedKeys = new Set();
+
+        let cutinTimer = 0;
+        let grabActiveTimer = 0;
+        let grabCooldownTimer = 0;
+        let grabUseCount = 0;
+        let lastCutinLine = "";
+        const CUTIN_DURATION = 0.85;
+        const GRAB_DURATION = 1.65;
+        const GRAB_COOLDOWN = 7.0;
+
+        const RANDOM_CUTIN_LINES = [
+            "揺れすぎて草",
+            "ワキが臭いんだよ！",
+            "早く帰りてぇ～",
+            "お前ら邪魔だ！！"
+        ];
+
+        let gamePhase = "title";
+
+        function pickCutinLine() {
+            grabUseCount += 1;
+            if (grabUseCount === 1) {
+                lastCutinLine = "つり革だ！！";
+                return lastCutinLine;
+            }
+            const candidates = RANDOM_CUTIN_LINES.filter((line) => line !== lastCutinLine);
+            const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+            lastCutinLine = chosen;
+            return chosen;
+        }
+
+        function triggerGrabStrap() {
+            if (gamePhase !== "playing") return;
+            if (cutinTimer > 0 || grabActiveTimer > 0 || grabCooldownTimer > 0) return;
+
+            const line = pickCutinLine();
+            cutinTextEl.textContent = line;
+            grabBtn.textContent = `⚡ ${line}`;
+
+            cutinTimer = CUTIN_DURATION;
+            grabCooldownTimer = GRAB_COOLDOWN;
+            cutinOverlay.classList.add("active");
+            soundEngine.playCutinSlash();
+
+            tiltVelocity = 0;
+            tiltAngle = 0;
+        }
+
+        window.addEventListener("keydown", (e) => {
+            const activeTag = document.activeElement ? document.activeElement.tagName : "";
+            if (activeTag === "INPUT") {
+                if (e.key === "Enter") {
+                    document.activeElement.blur();
+                }
+                return;
+            }
+
+            if (["ArrowLeft", "ArrowRight", "ArrowUp", "a", "d", "A", "D", "Enter"].includes(e.key)) {
+                e.preventDefault();
+            }
+
+            if (e.key === "Enter" && !e.repeat) {
+                if (rankingModal.classList.contains("show")) {
+                    closeRankingModal();
+                    return;
+                }
+                if (gamePhase === "title" || gamePhase === "gameover") {
+                    startGame();
+                    return;
+                }
+            }
+
+            const k = e.key.toLowerCase();
+            pressedKeys.add(k);
+
+            if (e.key === "ArrowUp" && !e.repeat) {
+                triggerGrabStrap();
+            }
+        });
+
+        window.addEventListener("keyup", (e) => {
+            pressedKeys.delete(e.key.toLowerCase());
+        });
+
+        window.addEventListener("blur", () => pressedKeys.clear());
+
+        function bindHoldButton(btn, keyName) {
+            const down = (e) => {
+                e.preventDefault();
+                pressedKeys.add(keyName);
+                btn.classList.add("pressed");
+            };
+            const up = () => {
+                pressedKeys.delete(keyName);
+                btn.classList.remove("pressed");
+            };
+            btn.addEventListener("pointerdown", down);
+            btn.addEventListener("pointerup", up);
+            btn.addEventListener("pointerleave", up);
+            btn.addEventListener("pointercancel", up);
+        }
+
+        bindHoldButton(leftBtn, "arrowleft");
+        bindHoldButton(rightBtn, "arrowright");
+        grabBtn.addEventListener("click", triggerGrabStrap);
+
+        // ==========================================
+        // 8. バランス物理＆急ブレーキ・押し込み・衝突ロジック
+        // ==========================================
+        const FALL_ANGLE = 0.72;
+        let tiltAngle = 0;
+        let tiltVelocity = 0;
+        let playerX = 0;
+        let playerZ = PLAYER_START_Z;
+        let playerVx = 0;
+        let playerVz = 0;
+
+        let trainPitch = 0;
+        let trainPitchVel = 0;
+
+        let survivalTime = 0;
+        let score = 0;
+        let stationIndex = 0;
+        let stationTimer = 0;
+
+        let activeSurge = null;
+        let nextSurgeCooldown = 2.0;
+
+        function updateWindowCosmosTheme(stage) {
+            const themes = [
+                { color: 0x0f172a, emissive: 0x1e293b, intensity: 0.45 },
+                { color: 0x0f172a, emissive: 0x334155, intensity: 0.50 },
+                { color: 0x0284c7, emissive: 0x38bdf8, intensity: 0.60 },
+                { color: 0x090d16, emissive: 0x475569, intensity: 0.65 },
+                { color: 0x450a0a, emissive: 0x991b1b, intensity: 0.70 },
+                { color: 0x422006, emissive: 0xb45309, intensity: 0.75 },
+                { color: 0x172554, emissive: 0x2563eb, intensity: 0.85 },
+                { color: 0x2e1065, emissive: 0x7e22ce, intensity: 0.95 },
+                { color: 0x020617, emissive: 0x4c1d95, intensity: 0.85 },
+                { color: 0x3b0764, emissive: 0xc026d3, intensity: 1.00 },
+                { color: 0x064e3b, emissive: 0x10b981, intensity: 1.00 },
+                { color: 0x422006, emissive: 0xfacc15, intensity: 1.15 }
+            ];
+            const t = themes[Math.min(stage, themes.length - 1)];
+            windowPaneMat.color.setHex(t.color);
+            windowPaneMat.emissive.setHex(t.emissive);
+            windowPaneMat.emissiveIntensity = t.intensity;
+        }
+
+        function startGame() {
+            closeRankingModal();
+            soundEngine.startAmbient();
+
+            tiltAngle = 0;
+            tiltVelocity = 0;
+            playerX = 0;
+            playerZ = PLAYER_START_Z;
+            playerVx = 0;
+            playerVz = 0;
+            trainPitch = 0;
+            trainPitchVel = 0;
+
+            survivalTime = 0;
+            score = 0;
+            stationIndex = 0;
+            stationTimer = 0;
+            activeSurge = null;
+            nextSurgeCooldown = 1.8;
+            cutinTimer = 0;
+            grabActiveTimer = 0;
+            grabCooldownTimer = 0;
+            grabUseCount = 0;
+            lastCutinLine = "";
+            gamePhase = "playing";
+
+            updateWindowCosmosTheme(0);
+
+            cutinOverlay.classList.remove("active");
+            centerHeroStrap.visible = false;
+            centerHeroStrap.position.set(-14, 320, PLAYER_START_Z);
+
+            for (const p of passengers) {
+                p.x = p.baseX;
+                p.z = p.baseZ;
+                p.vx = 0;
+                p.vz = 0;
+                p.bumpTilt = 0;
+                p.currentOpacity = 1.0;
+                p.mesh.position.set(p.x, 0, p.z);
+                p.mesh.rotation.set(0, p.mesh.rotation.y, 0);
+                if (p.mesh.userData.mats) {
+                    p.mesh.userData.mats.forEach((m) => { m.opacity = 1.0; });
+                }
+            }
+
+            player.position.set(playerX, 0, playerZ);
+            player.rotation.set(0, 0, 0);
+            trainGroup.rotation.set(0, 0, 0);
+
+            timeEl.textContent = "0.0s";
+            scoreEl.textContent = "0";
+            stationEl.textContent = getCurrentStationDisplay(0);
+            needleEl.style.left = "50%";
+            balanceTrackEl.classList.remove("locked");
+            warningBanner.classList.remove("show");
+            titleOverlay.classList.add("hidden");
+            gameOverOverlay.classList.remove("show");
+        }
+
+        startBtn.addEventListener("click", startGame);
+        document.querySelector("#retryBtn").addEventListener("click", startGame);
+
+        function triggerGameOver() {
+            gamePhase = "gameover";
+            soundEngine.stopAmbient();
+            cutinOverlay.classList.remove("active");
+            centerHeroStrap.visible = false;
+            balanceTrackEl.classList.remove("locked");
+            warningBanner.classList.remove("show");
+
+            const currentName = gameOverNameInput.value || getSavedPlayerName();
+            const reachedDisplay = getCurrentStationDisplay(stationIndex);
+            const reachedShort = getCurrentStationShort(stationIndex);
+
+            const { ranking, rank, highlightId } = recordScoreToRanking(
+                currentName,
+                score,
+                survivalTime,
+                reachedShort
+            );
+            lastRecordedEntryId = highlightId;
+
+            if (rank !== null) {
+                rankInBadge.textContent = `🎉 RANK IN! 歴代 ${rank} 位にランクイン！`;
+                rankInBadge.classList.add("show");
+            } else {
+                rankInBadge.classList.remove("show");
+            }
+
+            renderRankingTable(gameOverRankingBody, ranking, highlightId);
+
+            resultTextEl.innerHTML =
+                `耐えた時間: <strong>${survivalTime.toFixed(1)} 秒</strong> ／ 到達駅ランク: <strong style="color:#c084fc;">${reachedDisplay}</strong><br>` +
+                `最終スコア: <strong style="color:#facc15;font-size:18px;">${Math.floor(score).toLocaleString()} pt</strong>`;
+            gameOverOverlay.classList.add("show");
+        }
+
+        function spawnTrainEvent(difficulty) {
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            const roll = Math.random();
+
+            if (roll < 0.30) {
+                trainPitchVel -= (1.35 + difficulty * 0.25);
+                soundEngine.playBrakeSqueal();
+                activeSurge = {
+                    type: "brake",
+                    dir,
+                    force: (0.95 + difficulty * 0.18) * dir,
+                    timer: 1.45,
+                    label: "🛑 急ブレーキ！前後に大きく揺さぶられる！"
+                };
+            } else if (roll < 0.58) {
+                activeSurge = {
+                    type: "curve",
+                    dir,
+                    force: (1.4 + difficulty * 0.22) * dir,
+                    timer: 1.65,
+                    label: dir < 0 ? "⚠️ 急カーブ！左に振られるぞ！" : "⚠️ 急カーブ！右に振られるぞ！"
+                };
+            } else if (roll < 0.84) {
+                activeSurge = {
+                    type: "crowd",
+                    dir,
+                    force: (1.55 + difficulty * 0.25) * dir,
+                    timer: 1.25,
+                    label: dir < 0 ? "⚠️ 満員乗客が右から押し寄せてきた！" : "⚠️ 満員乗客が左から押し寄せてきた！"
+                };
+            } else {
+                tiltVelocity += dir * (0.72 + difficulty * 0.12);
+                soundEngine.playRailClack(1.25);
+                activeSurge = {
+                    type: "jolt",
+                    dir,
+                    force: 0.65 * dir,
+                    timer: 0.8,
+                    label: "⚠️ 銀河レール継ぎ目でガタン！大きく横揺れ！"
+                };
+            }
+
+            warningBanner.textContent = activeSurge.label;
+            warningBanner.classList.add("show");
+        }
+
+        function resolveCircleCollision(a, b, restitution = 0.45) {
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const distSq = dx * dx + dz * dz;
+            const minDist = a.radius + b.radius;
+
+            if (distSq < minDist * minDist) {
+                const dist = Math.max(0.001, Math.sqrt(distSq));
+                const nx = dx / dist;
+                const nz = dz / dist;
+                const overlap = minDist - dist;
+
+                if (a.isStatic) {
+                    b.x += nx * overlap;
+                    b.z += nz * overlap;
+                } else {
+                    a.x -= nx * overlap * 0.5;
+                    a.z -= nz * overlap * 0.5;
+                    b.x += nx * overlap * 0.5;
+                    b.z += nz * overlap * 0.5;
+                }
+
+                const rvx = b.vx - a.vx;
+                const rvz = b.vz - a.vz;
+                const velAlongNormal = rvx * nx + rvz * nz;
+
+                if (velAlongNormal < 0) {
+                    const impulse = (-(1 + restitution) * velAlongNormal) * (a.isStatic ? 1.0 : 0.5);
+                    if (!a.isStatic) {
+                        a.vx -= impulse * nx;
+                        a.vz -= impulse * nz;
+                    }
+                    b.vx += impulse * nx;
+                    b.vz += impulse * nz;
+                }
+                return overlap;
+            }
+            return 0;
+        }
+
+        // ==========================================
+        // 8.5 ゲージ状態に応じた表情・動き更新
+        // ==========================================
+        function updatePlayerExpressionAndMotion(absGauge, isGrabbing, isCutin, tiltAngle, elapsed) {
+            const {
+                leftArmPivot,
+                rightArmPivot,
+                briefcase,
+                headGroup,
+                brows,
+                pupils,
+                eyeWhites,
+                tears,
+                mouthGroup,
+                mouthInner,
+                teeth
+            } = player.userData;
+
+            let mood = "calm";
+            if (!isGrabbing && !isCutin) {
+                if (absGauge >= 0.78) {
+                    mood = "crying";
+                } else if (absGauge >= 0.42) {
+                    mood = "anxious";
+                }
+            }
+
+            const leftBrow = brows[0];
+            const rightBrow = brows[1];
+            const leftPupil = pupils[0];
+            const rightPupil = pupils[1];
+
+            if (mood === "crying") {
+                leftBrow.rotation.z = -0.52;
+                rightBrow.rotation.z = 0.52;
+                leftBrow.position.y = 4.4;
+                rightBrow.position.y = 4.4;
+
+                eyeWhites.forEach((ew) => ew.scale.set(1.28, 1.05, 0.5));
+                leftPupil.position.x = -5.5 + Math.sin(elapsed * 32) * 1.1;
+                rightPupil.position.x = 5.5 + Math.cos(elapsed * 32) * 1.1;
+
+                tears.forEach((t, idx) => {
+                    t.group.visible = true;
+                    const cycle = (elapsed * 4.2 + idx * 0.5) % 1;
+                    t.drop1.position.y = -1.2 - cycle * 9.5;
+                    t.drop2.position.y = -4.5 - ((cycle + 0.45) % 1) * 9.5;
+                });
+
+                mouthGroup.position.set(0, -6.8, 15.0);
+                mouthInner.scale.set(1.25, 2.55, 1);
+                teeth.position.y = 1.6;
+                teeth.scale.set(1.1, 1.1, 1);
+
+                headGroup.rotation.y = Math.sin(elapsed * 26) * 0.24;
+                headGroup.rotation.z = Math.cos(elapsed * 22) * 0.12;
+
+                const panicWave = Math.sin(elapsed * 20) * 0.55;
+                leftArmPivot.rotation.z += ((-0.85 + panicWave) - leftArmPivot.rotation.z) * 0.35;
+                leftArmPivot.rotation.x += (0.35 + Math.cos(elapsed * 18) * 0.25 - leftArmPivot.rotation.x) * 0.35;
+                rightArmPivot.rotation.z += ((0.85 - panicWave) - rightArmPivot.rotation.z) * 0.35;
+                rightArmPivot.rotation.x += (0.35 + Math.sin(elapsed * 18) * 0.25 - rightArmPivot.rotation.x) * 0.35;
+                briefcase.position.set(5, -56, 6);
+            } else if (mood === "anxious") {
+                leftBrow.rotation.z = -0.34;
+                rightBrow.rotation.z = 0.34;
+                leftBrow.position.y = 4.2;
+                rightBrow.position.y = 4.2;
+
+                eyeWhites.forEach((ew) => ew.scale.set(1.18, 0.92, 0.5));
+                leftPupil.position.x = -5.5 + Math.sin(elapsed * 9) * 1.0;
+                rightPupil.position.x = 5.5 + Math.sin(elapsed * 9) * 1.0;
+
+                tears.forEach((t) => {
+                    t.group.visible = false;
+                });
+
+                mouthGroup.position.set(0, -6.3, 15.0);
+                mouthInner.scale.set(0.95, 1.15, 1);
+                teeth.position.y = 0.7;
+                teeth.scale.set(0.9, 0.9, 1);
+
+                headGroup.rotation.y = Math.sin(elapsed * 6.5) * 0.14;
+                headGroup.rotation.z = Math.cos(elapsed * 5.2) * 0.05;
+
+                const uneasySway = Math.sin(elapsed * 8.5) * 0.22;
+                leftArmPivot.rotation.z += ((-0.48 - tiltAngle * 1.1 + uneasySway) - leftArmPivot.rotation.z) * 0.28;
+                leftArmPivot.rotation.x += (0.12 - leftArmPivot.rotation.x) * 0.28;
+                rightArmPivot.rotation.z += ((0.48 - tiltAngle * 1.1 - uneasySway) - rightArmPivot.rotation.z) * 0.28;
+                rightArmPivot.rotation.x += (0.12 - rightArmPivot.rotation.x) * 0.28;
+                briefcase.position.set(3, -60, 3);
+            } else {
+                if (isGrabbing || isCutin) {
+                    leftBrow.rotation.z = -0.25;
+                    rightBrow.rotation.z = 0.25;
+                    mouthInner.scale.set(1.05, 1.45, 1);
+                    teeth.position.y = 1.0;
+                } else {
+                    leftBrow.rotation.z = 0.0;
+                    rightBrow.rotation.z = 0.0;
+                    mouthInner.scale.set(0.72, 0.45, 1);
+                    teeth.position.y = 0.4;
+                }
+                leftBrow.position.y = 3.8;
+                rightBrow.position.y = 3.8;
+
+                eyeWhites.forEach((ew) => ew.scale.set(1.12, 0.80, 0.5));
+                leftPupil.position.x = -5.5;
+                rightPupil.position.x = 5.5;
+
+                tears.forEach((t) => {
+                    t.group.visible = false;
+                });
+                mouthGroup.position.set(0, -6.2, 15.0);
+                teeth.scale.set(0.85, 0.75, 1);
+
+                headGroup.rotation.y += (0 - headGroup.rotation.y) * 0.2;
+                headGroup.rotation.z += (0 - headGroup.rotation.z) * 0.2;
+
+                if (isGrabbing) {
+                    leftArmPivot.rotation.z += (-2.92 - leftArmPivot.rotation.z) * 0.32;
+                    leftArmPivot.rotation.x += (-0.12 - leftArmPivot.rotation.x) * 0.32;
+                    rightArmPivot.rotation.z += (0.28 - rightArmPivot.rotation.z) * 0.25;
+                    rightArmPivot.rotation.x = trainPitch * 1.2;
+                    briefcase.position.set(3, -62, 2);
+                } else {
+                    leftArmPivot.rotation.z += ((-0.22 - tiltAngle * 0.75) - leftArmPivot.rotation.z) * 0.25;
+                    leftArmPivot.rotation.x = trainPitch * 1.1;
+                    rightArmPivot.rotation.z += ((0.22 - tiltAngle * 0.75) - rightArmPivot.rotation.z) * 0.25;
+                    rightArmPivot.rotation.x = trainPitch * 1.1;
+                    briefcase.position.set(3, -62, 2);
+                }
+            }
+        }
+
+        // ==========================================
+        // 9. メインループ
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function tick() {
+            const delta = Math.min(clock.getDelta(), 0.033);
+            const elapsed = clock.getElapsedTime();
+
+            if (gamePhase === "playing") {
+                const isBraking = !!(activeSurge && activeSurge.type === "brake");
+                soundEngine.update(delta, elapsed, isBraking);
+
+                if (cutinTimer > 0) {
+                    cutinTimer = Math.max(0, cutinTimer - delta);
+                    grabBtn.disabled = true;
+                    grabStateTag.textContent = "⚡ カットイン発生中！";
+                    grabStateTag.classList.add("active");
+
+                    if (cutinTimer === 0) {
+                        cutinOverlay.classList.remove("active");
+                        grabActiveTimer = GRAB_DURATION;
+                        centerHeroStrap.visible = true;
+                        centerHeroStrap.position.set(-14, 285, PLAYER_START_Z);
+                        tiltAngle = 0;
+                        tiltVelocity = 0;
+                    }
+                } else {
+                    if (grabActiveTimer > 0) {
+                        grabActiveTimer = Math.max(0, grabActiveTimer - delta);
+                    }
+                    if (grabCooldownTimer > 0) {
+                        grabCooldownTimer = Math.max(0, grabCooldownTimer - delta);
+                    }
+
+                    const isGrabbing = grabActiveTimer > 0;
+                    grabBtn.classList.toggle("active", isGrabbing);
+                    grabBtn.disabled = grabCooldownTimer > 0 && !isGrabbing;
+                    balanceTrackEl.classList.toggle("locked", isGrabbing);
+
+                    if (isGrabbing) {
+                        grabBtn.textContent = `✋ つり革ホールド中 (${grabActiveTimer.toFixed(1)}s)`;
+                        grabStateTag.textContent = "🔒 ゲージ中央固定中";
+                        grabStateTag.classList.add("active");
+                    } else if (grabCooldownTimer > 0) {
+                        grabBtn.textContent = `✋ クールタイム ${grabCooldownTimer.toFixed(1)}s`;
+                        grabStateTag.textContent = "通常バランス";
+                        grabStateTag.classList.remove("active");
+                    } else {
+                        grabBtn.textContent = "✋ つり革につかまる (↑)";
+                        grabStateTag.textContent = "通常バランス";
+                        grabStateTag.classList.remove("active");
+                    }
+                }
+
+                const isGrabbing = grabActiveTimer > 0;
+                const isCutin = cutinTimer > 0;
+                const simDelta = isCutin ? delta * 0.08 : delta;
+
+                survivalTime += simDelta;
+                stationTimer += simDelta;
+
+                if (stationTimer >= 10) {
+                    stationTimer = 0;
+                    stationIndex += 1;
+                    const rankBonus = 500 + stationIndex * 100;
+                    score += rankBonus;
+                    const displayTitle = getCurrentStationDisplay(stationIndex);
+                    const badgeLabel = stationIndex < FANTASY_STATIONS.length
+                        ? FANTASY_STATIONS[stationIndex].badge
+                        : "神域ランク — 満員電車を完全に制した神の領域";
+
+                    stationEl.textContent = displayTitle;
+                    updateWindowCosmosTheme(stationIndex);
+                    soundEngine.playStationLevelUp();
+
+                    warningBanner.textContent = `🚉 ${displayTitle} 到達！ ${badgeLabel} (+${rankBonus}pt)`;
+                    warningBanner.classList.add("show");
+                    setTimeout(() => {
+                        if (!activeSurge) warningBanner.classList.remove("show");
+                    }, 1800);
+                }
+
+                const difficulty = Math.min(2.6, 1 + survivalTime / 28);
+                score += simDelta * (60 + (isGrabbing ? 0 : 15)) * difficulty;
+
+                if (activeSurge) {
+                    activeSurge.timer -= simDelta;
+                    if (activeSurge.timer <= 0) {
+                        activeSurge = null;
+                        warningBanner.classList.remove("show");
+                        nextSurgeCooldown = Math.max(0.7, (2.0 - survivalTime * 0.025) + Math.random() * 0.85);
+                    }
+                } else if (!isCutin) {
+                    nextSurgeCooldown -= simDelta;
+                    if (nextSurgeCooldown <= 0) {
+                        spawnTrainEvent(difficulty);
+                    }
+                }
+
+                const brakeTargetPitch =
+                    (activeSurge && activeSurge.type === "brake" ? -0.075 : 0) +
+                    Math.sin(elapsed * 4.5) * 0.008;
+                const pitchAccel = (brakeTargetPitch - trainPitch) * 26 - trainPitchVel * 5.2;
+                trainPitchVel += pitchAccel * simDelta;
+                trainPitch += trainPitchVel * simDelta;
+
+                const baseSway =
+                    Math.sin(elapsed * 2.6) * 0.028 +
+                    Math.sin(elapsed * 6.3) * 0.012;
+                const surgeRoll = activeSurge && activeSurge.type !== "brake" ? activeSurge.dir * -0.055 : 0;
+                const targetTrainRoll = baseSway + surgeRoll;
+                trainGroup.rotation.z += (targetTrainRoll - trainGroup.rotation.z) * 0.14;
+                trainGroup.rotation.x = trainPitch;
+
+                camera.position.x = baseCamPos.x + Math.sin(elapsed * 14) * 0.8;
+                camera.position.y = baseCamPos.y + Math.cos(elapsed * 19) * 0.9 - trainPitch * 140;
+                camera.position.z = baseCamPos.z + trainPitch * 90;
+                camera.lookAt(baseCamLook.x, baseCamLook.y - trainPitch * 110, baseCamLook.z);
+
+                for (const s of straps) {
+                    s.pivot.rotation.z =
+                        -trainGroup.rotation.z * 2.4 +
+                        Math.sin(elapsed * 4.2 + s.phase) * 0.14;
+                    s.pivot.rotation.x = trainPitch * 2.2;
+                }
+
+                if (isGrabbing) {
+                    centerHeroStrap.visible = true;
+                    centerHeroStrap.position.x += (-14 - centerHeroStrap.position.x) * 0.25;
+                    centerHeroStrap.position.y += (211 - centerHeroStrap.position.y) * 0.28;
+                    centerHeroStrap.position.z = playerZ;
+                    centerHeroStrap.rotation.z = Math.sin(elapsed * 5) * 0.04;
+                } else if (centerHeroStrap.visible) {
+                    centerHeroStrap.position.y += (320 - centerHeroStrap.position.y) * 0.22;
+                    if (centerHeroStrap.position.y > 305) {
+                        centerHeroStrap.visible = false;
+                    }
+                }
+
+                const moveLeft = pressedKeys.has("arrowleft") || pressedKeys.has("a");
+                const moveRight = pressedKeys.has("arrowright") || pressedKeys.has("d");
+                let inputDir = 0;
+                if (moveLeft) inputDir -= 1;
+                if (moveRight) inputDir += 1;
+
+                if (isGrabbing) {
+                    playerX += (0 - playerX) * 0.22;
+                    playerVx = 0;
+                } else {
+                    playerVx += inputDir * 240 * simDelta;
+                    playerVx *= 0.86;
+                    playerX += playerVx * simDelta;
+                    playerX = Math.max(-CAR_HALF_W + 48, Math.min(CAR_HALF_W - 48, playerX));
+                }
+
+                const targetPlayerZ =
+                    PLAYER_START_Z +
+                    (activeSurge && activeSurge.type === "brake" ? -16 * (isGrabbing ? 0.25 : 1.0) : 0);
+                playerVz += (targetPlayerZ - playerZ) * 14 * simDelta;
+                playerVz *= 0.85;
+                playerZ += playerVz * simDelta;
+
+                const crowdSurgeDir = activeSurge && activeSurge.type === "crowd" ? -activeSurge.dir : 0;
+                for (const p of passengers) {
+                    const crowdSwayX = Math.sin(elapsed * 3.1 + p.phase) * 18;
+                    const crowdSwayZ = Math.cos(elapsed * 2.7 + p.phase) * 12;
+
+                    let shoveTargetX = p.baseX + crowdSwayX;
+                    let shoveTargetZ = p.baseZ + crowdSwayZ;
+
+                    if (crowdSurgeDir !== 0 && p.pusherSide === crowdSurgeDir) {
+                        shoveTargetX += crowdSurgeDir * 26;
+                        shoveTargetZ += 8;
+                    }
+                    if (activeSurge && activeSurge.type === "brake") {
+                        shoveTargetZ -= 14;
+                    }
+
+                    p.vx = (shoveTargetX - p.x) * 6.5;
+                    p.vz = (shoveTargetZ - p.z) * 6.5;
+                    p.x += p.vx * simDelta;
+                    p.z += p.vz * simDelta;
+                }
+
+                for (let i = 0; i < passengers.length; i++) {
+                    for (let j = i + 1; j < passengers.length; j++) {
+                        resolveCircleCollision(passengers[i], passengers[j], 0.35);
+                    }
+                }
+
+                const playerBodyCircle = {
+                    x: playerX,
+                    z: playerZ,
+                    vx: playerVx,
+                    vz: playerVz,
+                    radius: PLAYER_RADIUS,
+                    isStatic: isGrabbing
+                };
+
+                let contactBumpTorque = 0;
+                for (const p of passengers) {
+                    const overlap = resolveCircleCollision(p, playerBodyCircle, 0.5);
+                    if (overlap > 0.01) {
+                        const pushSign = playerBodyCircle.x >= p.x ? 1 : -1;
+                        contactBumpTorque += pushSign * Math.min(2.2, overlap * 0.14);
+                        p.bumpTilt = -pushSign * 0.14;
+                    } else {
+                        p.bumpTilt *= 0.88;
+                    }
+                }
+
+                if (!isGrabbing) {
+                    playerX = Math.max(-CAR_HALF_W + 48, Math.min(CAR_HALF_W - 48, playerBodyCircle.x));
+                    playerZ = Math.max(-180, Math.min(130, playerBodyCircle.z));
+                    playerVx = playerBodyCircle.vx;
+                    playerVz = playerBodyCircle.vz;
+                }
+
+                for (const p of passengers) {
+                    p.x = Math.max(-CAR_HALF_W + 52, Math.min(CAR_HALF_W - 52, p.x));
+                    p.z = Math.max(-220, Math.min(150, p.z));
+                    p.mesh.position.set(p.x, 0, p.z);
+                    p.mesh.rotation.z =
+                        -trainGroup.rotation.z * 1.6 +
+                        p.bumpTilt +
+                        Math.sin(elapsed * 3.5 + p.phase) * 0.05;
+                    p.mesh.rotation.x = trainPitch * 1.3;
+
+                    const dx = Math.abs(p.x - playerX);
+                    const dz = p.z - playerZ;
+                    const isBlockingView = (dz > -12 && dz < 75 && dx < 62) || (Math.hypot(p.x - playerX, p.z - playerZ) < 54);
+                    const targetOpacity = isBlockingView ? 0.36 : 1.0;
+                    p.currentOpacity += (targetOpacity - p.currentOpacity) * 0.22;
+                    if (p.mesh.userData.mats) {
+                        p.mesh.userData.mats.forEach((m) => {
+                            m.opacity = p.currentOpacity;
+                        });
+                    }
+                }
+
+                if (isGrabbing || isCutin) {
+                    tiltAngle = 0;
+                    tiltVelocity = 0;
+                } else {
+                    const gravityTorque = Math.sin(tiltAngle) * (2.65 + difficulty * 0.35);
+                    const ambientTrainForce =
+                        (Math.sin(elapsed * 2.6) * 0.55 + Math.cos(elapsed * 4.7) * 0.35) * difficulty;
+                    const surgeForce = activeSurge ? activeSurge.force : 0;
+                    const bumpForce = contactBumpTorque;
+                    const playerControlTorque = inputDir * 3.55;
+
+                    const angularAccel =
+                        gravityTorque +
+                        ambientTrainForce +
+                        surgeForce +
+                        bumpForce +
+                        playerControlTorque -
+                        tiltVelocity * 2.35;
+
+                    tiltVelocity += angularAccel * simDelta;
+                    tiltAngle += tiltVelocity * simDelta;
+                }
+
+                const normalized = (isGrabbing || isCutin) ? 0 : Math.max(-1, Math.min(1, tiltAngle / FALL_ANGLE));
+                const absGauge = Math.abs(normalized);
+
+                player.position.set(playerX, 0, playerZ);
+                player.rotation.z = -tiltAngle;
+                player.rotation.x = trainPitch * 1.4 - (activeSurge && activeSurge.type === "brake" ? 0.12 : 0);
+
+                updatePlayerExpressionAndMotion(absGauge, isGrabbing, isCutin, tiltAngle, elapsed);
+
+                timeEl.textContent = `${survivalTime.toFixed(1)}s`;
+                scoreEl.textContent = `${Math.floor(score)}`;
+                needleEl.style.left = `${50 + normalized * 46}%`;
+
+                if (!isGrabbing && !isCutin && Math.abs(tiltAngle) >= FALL_ANGLE) {
+                    player.rotation.z = -Math.sign(tiltAngle) * (Math.PI / 2);
+                    player.position.y = 14;
+                    triggerGameOver();
+                }
+            } else {
+                for (const s of straps) {
+                    s.pivot.rotation.z = Math.sin(elapsed * 2.2 + s.phase) * 0.05;
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener("resize", () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        renderer.setAnimationLoop(tick);
+    </script>
+</head>
+
+<body>
+    <div id="hudTop">
+        <div id="statsPanel" class="panel">
+            <div class="statItem">
+                <span class="statLabel">SURVIVAL TIME</span>
+                <span class="statValue" id="timeVal">0.0s</span>
+            </div>
+            <div class="statItem">
+                <span class="statLabel">STATION RANK</span>
+                <span class="statValue" id="stationVal">いつもの駅前（発車）</span>
+            </div>
+            <div class="statItem">
+                <span class="statLabel">SCORE</span>
+                <span class="statValue" id="scoreVal">0</span>
+            </div>
+        </div>
+        <div id="topRightBtns">
+            <button id="rankHudBtn" class="hudBtn" type="button">🏆 ランキング</button>
+            <button id="soundToggleBtn" class="hudBtn" type="button">🔊 サウンド ON</button>
+        </div>
+    </div>
+
+    <div id="warningBanner">⚠️ 急ブレーキ！前後に大きく揺さぶられる！</div>
+
+    <!-- 全画面幅・中央寄せメインのカットイン演出（上下の線なし） -->
+    <div id="cutinOverlay">
+        <div id="cutinFlash"></div>
+        <div id="cutinBand">
+            <div id="cutinCenterContent">
+                <div id="cutinTextWrap">
+                    <div id="cutinSubBadge">EMERGENCY GRAB // 緊急確保</div>
+                    <div id="cutinText">つり革だ！！</div>
+                </div>
+                <div id="cutinCharWrap">
+                    <img
+                        id="cutinCharImg"
+                        alt="つり革を掴むキャラクター"
+                        src="data:image/svg+xml;utf8,%3Csvg%20viewBox%3D%220%200%20360%20360%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M55%2C360%20L78%2C242%20Q125%2C212%20188%2C212%20Q255%2C212%20308%2C246%20L335%2C360%20Z%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%227%22%20%2F%3E%3Cpolygon%20points%3D%22145%2C215%20188%2C285%20232%2C215%20210%2C205%20188%2C235%20165%2C205%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%225%22%20%2F%3E%3Cpolygon%20points%3D%22180%2C235%20196%2C235%20204%2C335%20188%2C355%20172%2C335%22%20fill%3D%22%23dc2626%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%225%22%20%2F%3E%3Cpath%20d%3D%22M88%2C265%20L45%2C195%20L98%2C175%20L138%2C245%20Z%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%226%22%20%2F%3E%3Ccircle%20cx%3D%2266%22%20cy%3D%22182%22%20r%3D%2224%22%20fill%3D%22%23fcd5b5%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%226%22%20%2F%3E%3Cpath%20d%3D%22M50%2C178%20Q66%2C168%2082%2C178%20M52%2C188%20Q66%2C180%2080%2C188%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%224%22%20fill%3D%22none%22%20%2F%3E%3Crect%20x%3D%22166%22%20y%3D%22176%22%20width%3D%2244%22%20height%3D%2244%22%20fill%3D%22%23f5c29b%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%226%22%20%2F%3E%3Cpath%20d%3D%22M126%2C112%20Q122%2C172%20178%2C196%20Q238%2C176%20242%2C112%20Q242%2C56%20184%2C56%20Q126%2C56%20126%2C112%20Z%22%20fill%3D%22%23fcd5b5%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%227%22%20%2F%3E%3Cpath%20d%3D%22M136%2C102%20L174%2C116%20L172%2C123%20L134%2C110%20Z%22%20fill%3D%22%23090d16%22%20%2F%3E%3Cpath%20d%3D%22M232%2C102%20L192%2C116%20L194%2C123%20L234%2C110%20Z%22%20fill%3D%22%23090d16%22%20%2F%3E%3Cellipse%20cx%3D%22156%22%20cy%3D%22124%22%20rx%3D%2213%22%20ry%3D%229%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%224%22%20%2F%3E%3Ccircle%20cx%3D%22154%22%20cy%3D%22124%22%20r%3D%225.5%22%20fill%3D%22%23090d16%22%20%2F%3E%3Ccircle%20cx%3D%22152%22%20cy%3D%22122%22%20r%3D%222%22%20fill%3D%22%23ffffff%22%20%2F%3E%3Cellipse%20cx%3D%22212%22%20cy%3D%22124%22%20rx%3D%2213%22%20ry%3D%229%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%224%22%20%2F%3E%3Ccircle%20cx%3D%22210%22%20cy%3D%22124%22%20r%3D%225.5%22%20fill%3D%22%23090d16%22%20%2F%3E%3Ccircle%20cx%3D%22208%22%20cy%3D%22122%22%20r%3D%222%22%20fill%3D%22%23ffffff%22%20%2F%3E%3Cpath%20d%3D%22M182%2C126%20L177%2C145%20L186%2C147%22%20fill%3D%22none%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%224.5%22%20stroke-linecap%3D%22round%22%20%2F%3E%3Cpath%20d%3D%22M154%2C158%20Q182%2C150%20210%2C158%20Q206%2C184%20182%2C184%20Q158%2C184%20154%2C158%20Z%22%20fill%3D%22%23991b1b%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%225%22%20%2F%3E%3Cpath%20d%3D%22M160%2C160%20Q182%2C156%20204%2C160%20L201%2C166%20Q182%2C163%20163%2C166%20Z%22%20fill%3D%22%23ffffff%22%20%2F%3E%3Cpath%20d%3D%22M248%2C118%20Q256%2C132%20248%2C138%20Q240%2C132%20248%2C118%20Z%22%20fill%3D%22%2338bdf8%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%223%22%20%2F%3E%3Cpath%20d%3D%22M116%2C118%20L102%2C78%20L128%2C84%20L122%2C42%20L156%2C64%20L178%2C24%20L198%2C60%20L234%2C34%20L228%2C74%20L262%2C68%20L244%2C114%20Q236%2C78%20184%2C76%20Q134%2C78%20116%2C118%20Z%22%20fill%3D%22%23111827%22%20stroke%3D%22%23090d16%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20%2F%3E%3C%2Fsvg%3E"
+                    />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="bottomDock">
+        <div id="gaugeBox">
+            <div id="gaugeHeader">
+                <span>⚖️ バランスゲージ（赤ゾーンで転倒！）</span>
+                <span id="grabStateTag">通常バランス</span>
+            </div>
+            <div id="balanceTrack">
+                <div id="centerMark"></div>
+                <div id="balanceNeedle"></div>
+            </div>
+        </div>
+
+        <div id="actionRow">
+            <button id="leftBtn" class="ctrlBtn" type="button">◀ 左へ微動 (←)</button>
+            <button id="grabBtn" class="ctrlBtn" type="button">✋ つり革につかまる (↑)</button>
+            <button id="rightBtn" class="ctrlBtn" type="button">右へ微動 (→) ▶</button>
+        </div>
+    </div>
+
+    <!-- タイトル画面 -->
+    <div id="titleOverlay">
+        <div id="titleCard">
+            <h1 id="gameTitle">電車耐え。</h1>
+            <p id="titleSub">
+                満員電車の揺れに<strong>耐え続けよう！</strong><br>
+                <strong>← →</strong> で微動バランス、<strong>↑</strong> でつり革を使えるぞ！（CT 7秒）。<br>
+                <strong>Enter</strong> でスタート！
+            </p>
+            <div class="titleBtnRow">
+                <button id="startBtn" type="button">スタート</button>
+                <button id="titleRankBtn" type="button">🏆 ランキングを見る</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ゲームオーバー＆ランキング表示画面 -->
+    <div id="gameOverOverlay">
+        <div id="gameOverCard">
+            <h1>💥 満員電車で転倒！</h1>
+            <div id="rankInBadge">🎉 RANK IN! 歴代 1 位にランクイン！</div>
+            <p id="resultText">耐えた時間: 0.0 秒</p>
+
+            <div class="nameInputRow" style="margin-bottom:8px;">
+                <label for="gameOverNameInput">登録名を変更:</label>
+                <input id="gameOverNameInput" class="playerNameInput" type="text" maxlength="10" placeholder="名無しの社畜" />
+            </div>
+
+            <div class="rankingSection">
+                <div class="rankingHeader">
+                    <span>🏆 銀河通勤・歴代 TOP 5 ランキング</span>
+                    <span style="font-size:11px;color:#94a3b8;">スコア順</span>
+                </div>
+                <table class="rankingTable">
+                    <thead>
+                        <tr>
+                            <th>順位</th>
+                            <th>名前</th>
+                            <th style="text-align:right;">スコア</th>
+                            <th style="text-align:right;">時間</th>
+                            <th>到達駅ランク</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gameOverRankingBody"></tbody>
+                </table>
+            </div>
+
+            <button id="retryBtn" type="button">🚃 次の銀河列車でリベンジ！ (Enter)</button>
+        </div>
+    </div>
+
+    <!-- ランキング確認モーダル -->
+    <div id="rankingModal">
+        <div id="rankingModalCard">
+            <h2>🏆 銀河通勤・歴代 TOP 5</h2>
+            <div class="rankingSection">
+                <table class="rankingTable">
+                    <thead>
+                        <tr>
+                            <th>順位</th>
+                            <th>名前</th>
+                            <th style="text-align:right;">スコア</th>
+                            <th style="text-align:right;">時間</th>
+                            <th>到達駅ランク</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modalRankingBody"></tbody>
+                </table>
+            </div>
+            <div class="modalFooterBtns">
+                <button id="closeRankModalBtn" type="button">閉じる (Enter)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="errorBox"></div>
+    <canvas id="myCanvas"></canvas>
+</body>
+
+</html>

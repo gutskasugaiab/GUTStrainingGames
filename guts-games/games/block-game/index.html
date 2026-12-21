@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Three.js ブロック積み上げゲーム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<style>
+  :root{
+    --bg:#edf1f4;
+    --panel:#ffffff;
+    --panel-2:#f4f7f9;
+    --ink:#16212b;
+    --ink-2:#4a5a68;
+    --line:#d7e0e7;
+    --accent:#e8590c;
+    --accent-ink:#ffffff;
+    --teal:#0b7285;
+    --teal-soft:#e3f2f6;
+    --gold:#f08c00;
+    --danger:#d6336c;
+    --stage:#0e1a24;
+    --shadow:0 10px 28px rgba(16,33,48,.14);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b1117;
+      --panel:#141e28;
+      --panel-2:#1a2734;
+      --ink:#eef4f8;
+      --ink-2:#a9bcc9;
+      --line:#2a3a49;
+      --accent:#ff7a29;
+      --accent-ink:#1a0e02;
+      --teal:#3bc9db;
+      --teal-soft:#12333d;
+      --gold:#ffa94d;
+      --danger:#faa2c1;
+      --stage:#081018;
+      --shadow:0 10px 28px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"M PLUS Rounded 1c", system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button, [role="button"], select, summary, input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  button{font-family:inherit; cursor:pointer}
+  .layout{
+    max-width:1180px;
+    margin:0 auto;
+    padding:16px 16px 32px;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 330px;
+    gap:16px;
+    align-items:start;
+  }
+  /* ---------- stage ---------- */
+  .stage-wrap{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .stage{
+    position:relative;
+    height:min(68vh,640px);
+    min-height:420px;
+    background:var(--stage);
+    touch-action:manipulation;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #game-canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+  .hud{
+    position:absolute; top:12px; left:12px; right:12px;
+    display:flex; gap:8px; align-items:flex-start; pointer-events:none;
+  }
+  .hud-card{
+    background:rgba(8,18,27,.72);
+    color:#fff;
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:10px;
+    padding:8px 12px;
+    backdrop-filter:blur(4px);
+  }
+  .hud-card .label{font-size:11px; letter-spacing:.08em; opacity:.75; font-weight:700; white-space:nowrap}
+  .hud-card .value{font-size:26px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums}
+  .hud-card .value small{font-size:13px; font-weight:700; opacity:.8}
+  .hud-spacer{flex:1}
+  .axis-pill{
+    display:inline-flex; align-items:center; gap:6px;
+    background:rgba(8,18,27,.72); color:#fff;
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:999px; padding:8px 12px; font-size:13px; font-weight:700;
+    backdrop-filter:blur(4px); white-space:nowrap;
+  }
+  @media (max-width:560px){
+    .hud{top:8px; left:8px; right:8px; gap:6px}
+    .hud-card{padding:6px 9px; border-radius:8px}
+    .hud-card .label{font-size:9.5px}
+    .hud-card .value{font-size:19px}
+    .hud-card .value small{font-size:11px}
+    .axis-pill{padding:6px 9px; font-size:11.5px}
+    .stage-hint{font-size:11px; bottom:8px}
+  }
+  .axis-pill .arrow{font-size:15px}
+  .perfect-pop{
+    position:absolute; left:50%; top:26%;
+    transform:translate(-50%,-50%) scale(.7);
+    font-size:clamp(28px,5vw,44px); font-weight:800; color:#ffd43b;
+    text-shadow:0 3px 0 rgba(0,0,0,.35), 0 0 26px rgba(255,212,59,.55);
+    opacity:0; pointer-events:none; letter-spacing:.04em; white-space:nowrap;
+  }
+  .perfect-pop.show{animation:pop .8s ease-out}
+  @keyframes pop{
+    0%{opacity:0; transform:translate(-50%,-50%) scale(.6)}
+    18%{opacity:1; transform:translate(-50%,-56%) scale(1.12)}
+    35%{transform:translate(-50%,-58%) scale(1)}
+    75%{opacity:1}
+    100%{opacity:0; transform:translate(-50%,-72%) scale(1)}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .perfect-pop.show{animation:none; opacity:1}
+  }
+  .overlay{
+    position:absolute; inset:0; display:none;
+    align-items:center; justify-content:center; text-align:center;
+    background:rgba(5,12,19,.62); padding:20px;
+  }
+  .overlay.visible{display:flex}
+  .overlay-box{color:#fff; max-width:420px}
+  .overlay-box .over-title{font-size:clamp(30px,6vw,44px); font-weight:800; margin:0 0 6px}
+  .overlay-box p{margin:0 0 6px; font-size:15px; line-height:1.7; opacity:.92}
+  .overlay-box .final{font-size:19px; font-weight:800}
+  .overlay-box .final b{color:#ffd43b; font-size:26px}
+  .btn-restart-big{
+    margin-top:14px; border:none; border-radius:999px;
+    background:var(--accent); color:#fff;
+    font-size:17px; font-weight:800; padding:12px 28px; min-height:48px;
+    box-shadow:0 6px 18px rgba(232,89,12,.45);
+  }
+  .stage-hint{
+    position:absolute; left:50%; bottom:12px; transform:translateX(-50%);
+    color:rgba(255,255,255,.85); font-size:12.5px; font-weight:700;
+    background:rgba(8,18,27,.55); padding:6px 12px; border-radius:999px;
+    pointer-events:none; white-space:nowrap;
+  }
+  .load-error{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    color:#fff; text-align:center; padding:24px; font-size:14px; line-height:1.8;
+  }
+  /* ---------- under-stage controls ---------- */
+  .drop-row{display:flex; gap:10px; padding:12px; background:var(--panel)}
+  .btn-drop{
+    flex:1; border:none; border-radius:12px;
+    background:var(--accent); color:var(--accent-ink);
+    font-size:20px; font-weight:800; letter-spacing:.06em;
+    min-height:56px; padding:10px 16px;
+    box-shadow:0 6px 16px rgba(232,89,12,.35);
+    transition:transform .06s ease, filter .15s ease;
+  }
+  .btn-drop:active{transform:translateY(2px) scale(.99)}
+  .btn-drop:disabled{filter:grayscale(.6); opacity:.55; box-shadow:none}
+  .btn-ghost{
+    border:1.5px solid var(--line); background:var(--panel-2); color:var(--ink);
+    border-radius:12px; font-size:14px; font-weight:800; padding:10px 16px; min-height:56px;
+  }
+  /* ---------- side panel ---------- */
+  .panel{display:flex; flex-direction:column; gap:16px}
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); box-shadow:var(--shadow); padding:16px;
+  }
+  .card h2{font-size:15px; font-weight:800; margin:0 0 10px; display:flex; align-items:center; gap:8px}
+  .card h2 .dot{width:9px; height:9px; border-radius:3px; background:var(--teal); flex:none}
+  .stats{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .stat{background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:9px 11px}
+  .stat .k{font-size:11px; font-weight:700; color:var(--ink-2); letter-spacing:.05em}
+  .stat .v{font-size:21px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.25}
+  .stat .v small{font-size:12px; color:var(--ink-2); font-weight:700}
+  .combo-on{color:var(--gold)}
+  .howto{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:9px; font-size:13.5px; line-height:1.65; color:var(--ink)}
+  .howto li{display:flex; gap:10px}
+  .howto .num{
+    flex:none; width:22px; height:22px; border-radius:50%;
+    background:var(--teal-soft); color:var(--teal);
+    font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; margin-top:2px;
+  }
+  .howto kbd{
+    font-family:"IBM Plex Mono", monospace; font-size:11.5px;
+    background:var(--panel-2); border:1px solid var(--line); border-bottom-width:2.5px;
+    border-radius:6px; padding:1px 6px;
+  }
+  .ctl{margin-bottom:14px}
+  .ctl:last-child{margin-bottom:0}
+  .ctl label{display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:6px}
+  .ctl label output{font-family:"IBM Plex Mono", monospace; font-size:12.5px; color:var(--teal); font-weight:600}
+  input[type="range"]{width:100%; accent-color:var(--teal); height:36px; margin:0}
+  .toggle-row{display:flex; flex-wrap:wrap; gap:8px}
+  .toggle-btn{
+    border:1.5px solid var(--line); background:var(--panel-2); color:var(--ink-2);
+    border-radius:999px; font-size:13px; font-weight:800; padding:8px 14px; min-height:38px;
+  }
+  .toggle-btn[aria-pressed="true"]{background:var(--teal); border-color:var(--teal); color:#fff}
+  @media (prefers-color-scheme: dark){
+    .toggle-btn[aria-pressed="true"]{color:#06222a}
+  }
+  .code-box{
+    background:#0d1620; color:#c9e7f2; border-radius:10px;
+    font-family:"IBM Plex Mono", monospace; font-size:12px; line-height:1.75;
+    padding:12px 14px; white-space:pre-wrap; overflow-wrap:anywhere; margin:0;
+  }
+  .code-box .c{color:#7d97a8}
+  .code-box .k{color:#ffa94d}
+  .explain{font-size:13.5px; line-height:1.75; color:var(--ink); margin:0}
+  .explain + .explain{margin-top:8px}
+  .explain b{color:var(--teal)}
+  .live-code{
+    margin-top:10px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px;
+    font-family:"IBM Plex Mono", monospace; font-size:12px; line-height:1.7; padding:10px 12px;
+    white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  /* ---------- responsive ---------- */
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr; padding:10px 10px 24px}
+    .stage{height:56vh; min-height:360px}
+    .panel{flex-direction:column}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ======== GAME STAGE ======== -->
+  <div class="stage-wrap">
+    <div class="stage" id="stage">
+      <canvas id="game-canvas" aria-label="ブロック積み上げゲームの3D画面"></canvas>
+
+      <div class="hud">
+        <div class="hud-card">
+          <div class="label">SCORE スコア</div>
+          <div class="value"><span id="hud-score">0</span> <small>段</small></div>
+        </div>
+        <div class="hud-card">
+          <div class="label">BEST ベスト</div>
+          <div class="value"><span id="hud-best">0</span> <small>段</small></div>
+        </div>
+        <div class="hud-spacer"></div>
+        <div class="axis-pill" id="axis-pill">
+          <span class="arrow" id="axis-arrow">↔</span><span id="axis-text">左右に移動中</span>
+        </div>
+      </div>
+
+      <div class="perfect-pop" id="perfect-pop">PERFECT!</div>
+
+      <div class="overlay" id="overlay">
+        <div class="overlay-box">
+          <p class="over-title">ゲームオーバー</p>
+          <p id="over-reason">ブロックが外れて落ちてしまった…</p>
+          <p class="final">記録は <b id="over-score">0</b> 段</p>
+          <p id="over-best"></p>
+          <button class="btn-restart-big" id="btn-restart-big" type="button">もう一度積む</button>
+        </div>
+      </div>
+
+      <div class="load-error" id="load-error">
+        <p>3Dライブラリ（three.js）の読み込みに失敗しました。<br>通信環境を確認して、ページを開き直してみてください。</p>
+      </div>
+
+      <div class="stage-hint" id="stage-hint">クリック / タップ / スペースキーで落とす</div>
+    </div>
+
+    <div class="drop-row">
+      <button class="btn-drop" id="btn-drop" type="button">ここで落とす！</button>
+      <button class="btn-ghost" id="btn-restart" type="button">↺ リスタート</button>
+    </div>
+  </div>
+
+  <!-- ======== SIDE PANEL ======== -->
+  <aside class="panel">
+
+    <section class="card" aria-label="現在の状態">
+      <h2><span class="dot"></span>いまの状態</h2>
+      <div class="stats">
+        <div class="stat"><div class="k">タワーの高さ</div><div class="v"><span id="st-height">1</span> <small>段</small></div></div>
+        <div class="stat"><div class="k">PERFECT 連続</div><div class="v"><span id="st-combo">0</span> <small>回</small></div></div>
+        <div class="stat"><div class="k">ブロックの幅</div><div class="v"><span id="st-size-x">3.00</span></div></div>
+        <div class="stat"><div class="k">ブロックの奥行き</div><div class="v"><span id="st-size-z">3.00</span></div></div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="遊び方">
+      <h2><span class="dot"></span>あそびかた</h2>
+      <ol class="howto">
+        <li><span class="num">1</span><span>ブロックが左右（次の段は奥行き）にスライドして動くよ。</span></li>
+        <li><span class="num">2</span><span>下のブロックに重なるタイミングで、画面タップ・クリック・<kbd>Space</kbd> で落とそう。</span></li>
+        <li><span class="num">3</span><span>はみ出した部分は切り落とされて落ちる。ズレるほどブロックは小さくなるよ。</span></li>
+        <li><span class="num">4</span><span>ぴったり重なると <b>PERFECT</b>！小さくならずに積める。完全に外れたらゲームオーバー。</span></li>
+      </ol>
+    </section>
+  </aside>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var stageEl   = document.getElementById('stage');
+  var canvas    = document.getElementById('game-canvas');
+  var scoreEl   = document.getElementById('hud-score');
+  var bestEl    = document.getElementById('hud-best');
+  var axisText  = document.getElementById('axis-text');
+  var axisArrow = document.getElementById('axis-arrow');
+  var popEl     = document.getElementById('perfect-pop');
+  var overlay   = document.getElementById('overlay');
+  var overScore = document.getElementById('over-score');
+  var overBest  = document.getElementById('over-best');
+  var overReason= document.getElementById('over-reason');
+  var btnDrop   = document.getElementById('btn-drop');
+  var stHeight  = document.getElementById('st-height');
+  var stCombo   = document.getElementById('st-combo');
+  var stSizeX   = document.getElementById('st-size-x');
+  var stSizeZ   = document.getElementById('st-size-z');
+  var liveCode  = document.getElementById('live-code');
+
+  if (typeof THREE === 'undefined') {
+    document.getElementById('load-error').style.display = 'flex';
+    document.getElementById('stage-hint').style.display = 'none';
+    axisText.textContent = '読み込みエラー';
+    axisArrow.textContent = '✕';
+    btnDrop.disabled = true;
+    btnDrop.textContent = '読み込みに失敗しました';
+    var btnRestartNg = document.getElementById('btn-restart');
+    btnRestartNg.disabled = true;
+    btnRestartNg.style.opacity = '0.5';
+    return;
+  }
+
+  /* ================= 基本の3要素 + α ================= */
+  var BLOCK_H = 1;        // ブロック1段の高さ
+  var BASE_SIZE = 3;      // 最初のブロックの一辺
+  var RANGE = 4.6;        // スライドする範囲（±）
+  var PERFECT_EPS = 0.16; // このズレ以内なら PERFECT
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0e1a24);
+  scene.fog = new THREE.Fog(0x0e1a24, 26, 46);
+
+  var camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
+
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  /* ライト */
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  var sun = new THREE.DirectionalLight(0xffffff, 1.15);
+  sun.position.set(7, 14, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -9; sun.shadow.camera.right = 9;
+  sun.shadow.camera.top = 14;  sun.shadow.camera.bottom = -4;
+  sun.shadow.camera.far = 40;
+  scene.add(sun);
+  scene.add(sun.target);
+  var fill = new THREE.DirectionalLight(0x9fd8e8, 0.3);
+  fill.position.set(-8, 6, -6);
+  scene.add(fill);
+
+  /* 地面とグリッド */
+  var ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(60, 60),
+    new THREE.MeshStandardMaterial({ color: 0x14242f, roughness: 1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.001;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  var grid = new THREE.GridHelper(24, 24, 0x2e4a5c, 0x1e3543);
+  grid.position.y = 0.002;
+  scene.add(grid);
+
+  /* ================= ゲームの状態 ================= */
+  var stack = [];        // 積み上がったブロック {mesh,sizeX,sizeZ,x,z}
+  var falling = [];      // 落ちているかけら {mesh,vy,vrx,vrz}
+  var current = null;    // 動いているブロック
+  var state = 'playing'; // 'playing' | 'over'
+  var score = 0;
+  var best = 0;
+  var combo = 0;
+  var layer = 0;         // 次に置く段（土台=0）
+  var speedMul = 1;
+  var camAngleDeg = 45;
+  var camAutoSpin = false;
+  var camTargetY = 0;
+  var soundOn = true;
+
+  /* ================= 音（WebAudioの小さなビープ） ================= */
+  var audioCtx = null;
+  function beep(freq, dur, type, vol, slideTo) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var t = audioCtx.currentTime;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      gain.gain.setValueAtTime(vol || 0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur);
+    } catch (e) { /* 音が出なくてもゲームは続ける */ }
+  }
+
+  /* ================= ブロック生成 ================= */
+  function blockColor(lv) {
+    var c = new THREE.Color();
+    c.setHSL(((lv * 0.045) % 1), 0.62, 0.55);
+    return c;
+  }
+  function makeBlock(sizeX, sizeZ, x, y, z, lv) {
+    var geo = new THREE.BoxGeometry(sizeX, BLOCK_H, sizeZ);
+    var mat = new THREE.MeshStandardMaterial({
+      color: blockColor(lv), roughness: 0.42, metalness: 0.05
+    });
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    var edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(geo),
+      new THREE.LineBasicMaterial({ color: 0x0b141c, transparent: true, opacity: 0.28 })
+    );
+    mesh.add(edges);
+    scene.add(mesh);
+    return mesh;
+  }
+  function removeMesh(mesh) {
+    scene.remove(mesh);
+    if (mesh.geometry) mesh.geometry.dispose();
+    if (mesh.material) mesh.material.dispose();
+    mesh.traverse(function(child){
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+    });
+  }
+
+  /* ================= ゲーム進行 ================= */
+  function resetGame() {
+    var i;
+    for (i = 0; i < stack.length; i++) removeMesh(stack[i].mesh);
+    for (i = 0; i < falling.length; i++) removeMesh(falling[i].mesh);
+    if (current) removeMesh(current.mesh);
+    stack = []; falling = []; current = null;
+    score = 0; combo = 0; layer = 0;
+    state = 'playing';
+    overlay.classList.remove('visible');
+    btnDrop.disabled = false;
+
+    // 土台（0段目）
+    var base = makeBlock(BASE_SIZE, BASE_SIZE, 0, BLOCK_H / 2, 0, 0);
+    stack.push({ mesh: base, sizeX: BASE_SIZE, sizeZ: BASE_SIZE, x: 0, z: 0 });
+    camTargetY = 0;
+    spawnBlock();
+    updateUI();
+  }
+
+  function spawnBlock() {
+    layer = stack.length; // 土台の次が1段目
+    var prev = stack[stack.length - 1];
+    var axis = (layer % 2 === 1) ? 'x' : 'z'; // 奇数段=左右、偶数段=奥行き
+    var y = layer * BLOCK_H + BLOCK_H / 2;
+    var mesh = makeBlock(prev.sizeX, prev.sizeZ, prev.x, y, prev.z, layer);
+    var startSide = (layer % 4 < 2) ? -1 : 1;
+    if (axis === 'x') mesh.position.x = startSide * RANGE;
+    else              mesh.position.z = startSide * RANGE;
+    current = {
+      mesh: mesh, axis: axis,
+      sizeX: prev.sizeX, sizeZ: prev.sizeZ,
+      dir: startSide < 0 ? 1 : -1,
+      speed: Math.min(2.6 + layer * 0.14, 6.5) // 段が上がるほど少し速く
+    };
+    if (axis === 'x') axisText.textContent = '左右に移動中';
+    else              axisText.textContent = '奥行きに移動中';
+    axisArrow.textContent = (axis === 'x') ? '↔' : '↕';
+    updateUI();
+  }
+
+  function dropFallingPiece(sizeX, sizeZ, x, y, z, lv, spinSign) {
+    var mesh = makeBlock(sizeX, sizeZ, x, y, z, lv);
+    falling.push({
+      mesh: mesh, vy: 0,
+      vrx: (Math.random() * 1.6 + 0.8) * spinSign,
+      vrz: (Math.random() * 1.2 + 0.5) * spinSign
+    });
+  }
+
+  function placeBlock() {
+    if (state !== 'playing' || !current) return;
+    var prev = stack[stack.length - 1];
+    var axis = current.axis;
+    var mesh = current.mesh;
+
+    var curPos  = (axis === 'x') ? mesh.position.x : mesh.position.z;
+    var prevPos = (axis === 'x') ? prev.x : prev.z;
+    var prevSize= (axis === 'x') ? prev.sizeX : prev.sizeZ;
+    var delta = curPos - prevPos;
+    var overlap = prevSize - Math.abs(delta);
+
+    /* ---- 完全に外れた ---- */
+    if (overlap <= 0) {
+      falling.push({ mesh: mesh, vy: 0, vrx: 2.2 * current.dir, vrz: 1.1 });
+      current = null;
+      gameOver('ブロックが下の段にまったく重ならなかった…');
+      beep(300, 0.5, 'sawtooth', 0.08, 70);
+      return;
+    }
+
+    var y = mesh.position.y;
+    var isPerfect = Math.abs(delta) <= PERFECT_EPS;
+
+    if (isPerfect) {
+      /* ---- PERFECT：切り取らずにぴったり揃える ---- */
+      if (axis === 'x') mesh.position.x = prev.x; else mesh.position.z = prev.z;
+      combo++;
+      stack.push({ mesh: mesh, sizeX: current.sizeX, sizeZ: current.sizeZ, x: mesh.position.x, z: mesh.position.z });
+      popEl.textContent = combo >= 2 ? ('PERFECT! ×' + combo) : 'PERFECT!';
+      popEl.classList.remove('show'); void popEl.offsetWidth; popEl.classList.add('show');
+      beep(660 + Math.min(combo, 8) * 60, 0.16, 'sine', 0.14);
+      setTimeout(function(){ beep(990 + Math.min(combo, 8) * 60, 0.2, 'sine', 0.1); }, 70);
+    } else {
+      /* ---- はみ出しを切り落とす ---- */
+      combo = 0;
+      var curSize = (axis === 'x') ? current.sizeX : current.sizeZ;
+      var curStart = curPos - curSize / 2,  curEnd = curPos + curSize / 2;
+      var prevStart = prevPos - prevSize / 2, prevEnd = prevPos + prevSize / 2;
+      var keepStart = Math.max(curStart, prevStart);
+      var keepEnd   = Math.min(curEnd, prevEnd);
+      var keepCenter = (keepStart + keepEnd) / 2;
+
+      // はみ出したかけら（切り取る側）を落とす
+      if (delta > 0) { // 右／奥にはみ出し
+        var cutSize = curEnd - keepEnd;
+        if (cutSize > 0.01) dropFallingPiece(
+          axis === 'x' ? cutSize : current.sizeX,
+          axis === 'z' ? cutSize : current.sizeZ,
+          axis === 'x' ? (keepEnd + curEnd) / 2 : mesh.position.x,
+          y,
+          axis === 'z' ? (keepEnd + curEnd) / 2 : mesh.position.z,
+          layer, 1);
+      } else {         // 左／手前にはみ出し
+        var cutSize2 = keepStart - curStart;
+        if (cutSize2 > 0.01) dropFallingPiece(
+          axis === 'x' ? cutSize2 : current.sizeX,
+          axis === 'z' ? cutSize2 : current.sizeZ,
+          axis === 'x' ? (curStart + keepStart) / 2 : mesh.position.x,
+          y,
+          axis === 'z' ? (curStart + keepStart) / 2 : mesh.position.z,
+          layer, -1);
+      }
+
+      // 残った部分だけの形に作り直す
+      var newSizeX = (axis === 'x') ? overlap : current.sizeX;
+      var newSizeZ = (axis === 'z') ? overlap : current.sizeZ;
+      var newX = (axis === 'x') ? keepCenter : mesh.position.x;
+      var newZ = (axis === 'z') ? keepCenter : mesh.position.z;
+      removeMesh(mesh);
+      var placed = makeBlock(newSizeX, newSizeZ, newX, y, newZ, layer);
+      stack.push({ mesh: placed, sizeX: newSizeX, sizeZ: newSizeZ, x: newX, z: newZ });
+      beep(420, 0.1, 'triangle', 0.12);
+    }
+
+    score = stack.length - 1;
+    if (score > best) best = score;
+    camTargetY = Math.max(0, (stack.length - 2) * BLOCK_H);
+    current = null;
+    spawnBlock();
+    updateUI();
+  }
+
+  function gameOver(reason) {
+    state = 'over';
+    combo = 0;
+    overReason.textContent = reason;
+    overScore.textContent = score;
+    overBest.textContent = (score >= best && score > 0)
+      ? '自己ベスト更新！' : ('ベストは ' + best + ' 段');
+    overlay.classList.add('visible');
+    btnDrop.disabled = true;
+    axisText.textContent = 'ゲームオーバー';
+    axisArrow.textContent = '✕';
+    updateUI();
+  }
+
+  /* ================= UI ================= */
+  function updateUI() {
+    scoreEl.textContent = score;
+    bestEl.textContent = best;
+    stHeight.textContent = stack.length;
+    stCombo.textContent = combo;
+    stCombo.parentElement.classList.toggle('combo-on', combo > 0);
+    var top = stack[stack.length - 1];
+    if (top) {
+      stSizeX.textContent = top.sizeX.toFixed(2);
+      stSizeZ.textContent = top.sizeZ.toFixed(2);
+      if (liveCode) {
+        liveCode.textContent =
+          '// ' + layer + '段目：' + (current ? (current.axis === 'x' ? 'x方向（左右）' : 'z方向（奥行き）') + 'にスライド中' : '—') +
+          '\nnew THREE.BoxGeometry(' + top.sizeX.toFixed(2) + ', 1, ' + top.sizeZ.toFixed(2) + ')' +
+          '\n// 色は段ごとに少しずつずらす\nmaterial.color.setHSL(' + ((layer * 0.045) % 1).toFixed(3) + ', 0.62, 0.55)';
+      }
+    }
+  }
+
+  /* ================= カメラ ================= */
+  function updateCamera(dt) {
+    if (camAutoSpin) {
+      camAngleDeg = (camAngleDeg + dt * 14) % 360;
+      var slider = document.getElementById('rng-angle');
+      if (slider) slider.value = Math.round(camAngleDeg);
+      var outAngle = document.getElementById('out-angle');
+      if (outAngle) outAngle.textContent = Math.round(camAngleDeg) + '°';
+    }
+    var rad = camAngleDeg * Math.PI / 180;
+    var dist = 11.5, height = 8.2;
+    var lookY = camTargetY + 0.8;
+    var tx = Math.sin(rad) * dist;
+    var tz = Math.cos(rad) * dist;
+    var ty = camTargetY + height;
+    camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 4);
+    camera.position.z += (tz - camera.position.z) * Math.min(1, dt * 4);
+    camera.position.y += (ty - camera.position.y) * Math.min(1, dt * 3);
+    camera.lookAt(0, lookY, 0);
+    sun.position.set(7, 14 + camTargetY, 5);
+    sun.target.position.set(0, camTargetY, 0);
+    sun.target.updateMatrixWorld();
+  }
+
+  /* ================= メインループ ================= */
+  var clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05);
+
+    // スライド移動：端で跳ね返る
+    if (state === 'playing' && current) {
+      var sp = current.speed * speedMul;
+      if (current.axis === 'x') {
+        current.mesh.position.x += current.dir * sp * dt;
+        if (current.mesh.position.x >  RANGE) { current.mesh.position.x =  RANGE; current.dir = -1; }
+        if (current.mesh.position.x < -RANGE) { current.mesh.position.x = -RANGE; current.dir =  1; }
+      } else {
+        current.mesh.position.z += current.dir * sp * dt;
+        if (current.mesh.position.z >  RANGE) { current.mesh.position.z =  RANGE; current.dir = -1; }
+        if (current.mesh.position.z < -RANGE) { current.mesh.position.z = -RANGE; current.dir =  1; }
+      }
+    }
+
+    // 落ちるかけら：速度に重力を足す → 位置に速度を足す
+    for (var i = falling.length - 1; i >= 0; i--) {
+      var f = falling[i];
+      f.vy -= 22 * dt;
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.rotation.x += f.vrx * dt;
+      f.mesh.rotation.z += f.vrz * dt;
+      if (f.mesh.position.y < -14) { removeMesh(f.mesh); falling.splice(i, 1); }
+    }
+
+    updateCamera(dt);
+    renderer.render(scene, camera);
+  }
+
+  /* ================= サイズ合わせ ================= */
+  function resize() {
+    var w = stageEl.clientWidth, h = stageEl.clientHeight;
+    if (w === 0 || h === 0) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  /* ================= 入力 ================= */
+  stageEl.addEventListener('pointerdown', function(e) {
+    if (e.target.closest('.overlay')) return;
+    if (state === 'playing') placeBlock();
+  });
+  btnDrop.addEventListener('click', function() { placeBlock(); btnDrop.blur(); });
+  document.getElementById('btn-restart').addEventListener('click', function(){ resetGame(); this.blur(); });
+  document.getElementById('btn-restart-big').addEventListener('click', function(){ resetGame(); this.blur(); });
+  window.addEventListener('keydown', function(e) {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      if (state === 'playing') placeBlock(); else resetGame();
+    }
+    if (e.code === 'KeyR') resetGame();
+  });
+
+  /* ================= 設定コントロール ================= */
+  var rngSpeed = document.getElementById('rng-speed');
+  if (rngSpeed) {
+    rngSpeed.addEventListener('input', function() {
+      speedMul = parseFloat(rngSpeed.value);
+      var outSpeed = document.getElementById('out-speed');
+      if (outSpeed) outSpeed.textContent = '×' + speedMul.toFixed(1);
+    });
+  }
+  var rngAngle = document.getElementById('rng-angle');
+  if (rngAngle) {
+    rngAngle.addEventListener('input', function() {
+      camAngleDeg = parseFloat(rngAngle.value);
+      camAutoSpin = false;
+      setToggle(document.getElementById('tgl-spin'), false, 'カメラ回転');
+      var outAngle = document.getElementById('out-angle');
+      if (outAngle) outAngle.textContent = Math.round(camAngleDeg) + '°';
+    });
+  }
+
+  function setToggle(btn, on, label) {
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = label + '：' + (on ? 'ON' : 'OFF');
+  }
+  var tglShadow = document.getElementById('tgl-shadow');
+  if (tglShadow) {
+    tglShadow.addEventListener('click', function() {
+      var on = tglShadow.getAttribute('aria-pressed') !== 'true';
+      renderer.shadowMap.enabled = on;
+      scene.traverse(function(o){ if (o.material) o.material.needsUpdate = true; });
+      setToggle(tglShadow, on, '影');
+    });
+  }
+  var tglGrid = document.getElementById('tgl-grid');
+  if (tglGrid) {
+    tglGrid.addEventListener('click', function() {
+      var on = tglGrid.getAttribute('aria-pressed') !== 'true';
+      grid.visible = on;
+      setToggle(tglGrid, on, 'グリッド');
+    });
+  }
+  var tglSound = document.getElementById('tgl-sound');
+  if (tglSound) {
+    tglSound.addEventListener('click', function() {
+      soundOn = tglSound.getAttribute('aria-pressed') !== 'true';
+      setToggle(tglSound, soundOn, '音');
+      if (soundOn) beep(660, 0.1, 'sine', 0.1);
+    });
+  }
+  var tglSpin = document.getElementById('tgl-spin');
+  if (tglSpin) {
+    tglSpin.addEventListener('click', function() {
+      camAutoSpin = tglSpin.getAttribute('aria-pressed') !== 'true';
+      setToggle(tglSpin, camAutoSpin, 'カメラ回転');
+    });
+  }
+
+  /* ================= 開始 ================= */
+  resize();
+  resetGame();
+  // 初期カメラ位置を即座に合わせる（ふわりと寄らないように）
+  camera.position.set(Math.sin(Math.PI / 4) * 11.5, 8.2, Math.cos(Math.PI / 4) * 11.5);
+  animate();
+  // レイアウト確定後にもう一度サイズを合わせる
+  setTimeout(resize, 60);
+})();
+</script>
+</body>
+</html>
